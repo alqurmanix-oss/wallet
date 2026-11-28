@@ -14,10 +14,10 @@ async function aqxRequireWallet(){
  const validation=await fetch(AQX_WALLET_API,{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+jwt,"Content-Type":"application/json","x-aqx-session":aqxSessionToken},body:JSON.stringify({action:"validate_session",wallet_token:walletToken}),cache:"no-store"});
  const verified=await validation.json().catch(()=>({}));
  if(!validation.ok||verified.ok!==true){sessionStorage.removeItem("aqx_wallet_access_token");location.replace("login.html");throw new Error("wallet_session_invalid");}
- const response=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_summary",{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:"{}",cache:"no-store"});
+ const response=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_summary",{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+jwt,"Content-Type":"application/json","x-aqx-session":aqxSessionToken},body:"{}",cache:"no-store"});
  if(!response.ok)throw new Error("wallet_summary_unavailable");
  const summary=await response.json();
- const historyResponse=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_history",{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:JSON.stringify({p_limit:50}),cache:"no-store"});
+ const historyResponse=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_history",{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+jwt,"Content-Type":"application/json","x-aqx-session":aqxSessionToken},body:JSON.stringify({p_limit:50}),cache:"no-store"});
  summary.history=historyResponse.ok?await historyResponse.json():[];
  return summary;
 }
@@ -56,7 +56,7 @@ if(localEquivalent){
  localEquivalent.hidden=false;
  if(walletCurrency==="USD"&&currency){
   try{
-   const fxResponse=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_fx_quote",{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+aqxWalletIdentityJwt(),"Content-Type":"application/json"},body:JSON.stringify({p_quote_currency:currency}),cache:"no-store"});
+   const fxResponse=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_fx_quote",{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+aqxWalletIdentityJwt(),"Content-Type":"application/json","x-aqx-session":sessionStorage.getItem("aqx_session_token")||""},body:JSON.stringify({p_quote_currency:currency}),cache:"no-store"});
    const fx=fxResponse.ok?await fxResponse.json():null;
    if(fx?.ok&&Number(fx.rate)>0)localEquivalent.textContent=fmtAmount(walletBalance*Number(fx.rate),currency)+" · "+country+" (سعر الصرف المعتمد)";
    else localEquivalent.textContent="سعر التحويل إلى "+currency+" غير متاح حاليًا";
