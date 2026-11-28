@@ -48,7 +48,7 @@ if(main){
  const readiness=document.createElement("div");
  readiness.className="panel wallet-engine-status";
  readiness.style.cssText="margin:0 0 16px;padding:12px 16px;border:1px solid #b78b43;border-radius:12px;background:#3a2c1722;color:inherit;line-height:1.8";
- readiness.textContent="حالة المحرك المالي: قراءة الرصيد وسجل المعاملات متصلة بقاعدة AQX. الحساب المسجل حاليًا QCN وليس USD، ولا يوجد حساب USD أو مزود إيداع/سحب بحالة تشغيل حي؛ لذلك عمليات الأموال النقدية غير مفعّلة حاليًا.";
+ readiness.textContent="حالة المحرك المالي: الرصيد وسجل المعاملات بالدولار الأمريكي متصلان بقاعدة AQX. عمليات الإيداع والسحب النقدي غير مفعّلة حتى اكتمال تهيئة مزودي الدفع.";
  main.prepend(readiness);
  if(["add-funds","send","withdraw","exchange","beneficiaries","payment-methods","statements","limits","profile","support"].includes(page)){
   main.querySelectorAll("button.primary").forEach(button=>{
