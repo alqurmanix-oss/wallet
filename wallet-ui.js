@@ -19,6 +19,11 @@ async function loadWallet(){await verifyIdentity();const [summary,history]=await
 async function acceptHandoff(data){if(state.jwt)return;if(typeof data.access_token!=="string"||data.access_token.split(".").length!==3||typeof data.aqx_session_token!=="string"||data.aqx_session_token.length<20)throw new Error("invalid_identity_handoff");state.jwt=data.access_token;state.session=data.aqx_session_token;await loadWallet();$("walletStatus").textContent="";await loadChart("daily")}
 window.addEventListener("message",async event=>{if(event.origin!==PARENT||event.source!==window.parent||event.data?.type!=="AQX_WALLET_IDENTITY_HANDOFF")return;try{await acceptHandoff(event.data);window.parent.postMessage({type:"AQX_WALLET_HANDOFF_ACK",nonce:event.data.nonce||""},PARENT)}catch(e){state.jwt="";state.session="";$("walletStatus").textContent="تعذر ربط المحفظة بجلسة الحساب الموحد. أعد تسجيل الدخول."}});
 document.querySelectorAll("[data-period]").forEach(b=>b.addEventListener("click",()=>loadChart(b.dataset.period)));
+let lastActivity=Date.now(),lastSessionTouch=Date.now(),sessionRefreshBusy=false,idleTimer=null;
+function expireWalletSession(){state.jwt="";state.session="";if(window.parent!==window)window.parent.postMessage({type:"AQX_WALLET_SESSION_INVALID"},PARENT)}
+async function refreshIdentitySession(){if(sessionRefreshBusy||!state.jwt||!state.session||Date.now()-lastSessionTouch<240000)return;sessionRefreshBusy=true;try{await rpc("aqx_wallet_my_summary");lastSessionTouch=Date.now()}catch(e){expireWalletSession()}finally{sessionRefreshBusy=false}}
+function registerActivity(){lastActivity=Date.now();clearTimeout(idleTimer);idleTimer=setTimeout(expireWalletSession,15*60*1000);refreshIdentitySession()}
+["pointerdown","keydown","touchstart","scroll"].forEach(type=>addEventListener(type,registerActivity,{passive:true}));
 $("year").textContent=new Date().getFullYear();
 sendReady();
 })();
