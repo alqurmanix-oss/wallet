@@ -44,6 +44,21 @@ if(page==="receive"){
  const input=main?.querySelector('input[readonly]');
  if(input&&walletSummary.wallet_number)input.value=walletSummary.wallet_number;
 }
+if(main){
+ const readiness=document.createElement("div");
+ readiness.className="panel wallet-engine-status";
+ readiness.style.cssText="margin:0 0 16px;padding:12px 16px;border:1px solid #b78b43;border-radius:12px;background:#3a2c1722;color:inherit;line-height:1.8";
+ readiness.textContent="حالة المحرك المالي: قراءة الرصيد وسجل المعاملات متصلة بقاعدة AQX. الحساب المسجل حاليًا QCN وليس USD، ولا يوجد حساب USD أو مزود إيداع/سحب بحالة تشغيل حي؛ لذلك عمليات الأموال النقدية غير مفعّلة حاليًا.";
+ main.prepend(readiness);
+ if(["add-funds","send","withdraw","exchange","beneficiaries","payment-methods","statements","limits","profile","support"].includes(page)){
+  main.querySelectorAll("button.primary").forEach(button=>{
+   button.disabled=true;
+   button.textContent="غير متاح حتى تهيئة حساب USD ومزودي الدفع";
+   button.style.opacity=".55";
+   button.style.cursor="not-allowed";
+  });
+ }
+}
 const centralAccounts=(Array.isArray(walletSummary.accounts)?walletSummary.accounts:[]).filter(a=>a.scope==="central"&&a.status==="active");
 const walletAccount=centralAccounts.find(a=>a.currency==="USD")||centralAccounts.find(a=>a.currency==="QCN")||centralAccounts[0]||null;
 const walletBalance=walletAccount?Number(walletAccount.balance||0):0;
