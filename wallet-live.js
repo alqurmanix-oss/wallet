@@ -51,6 +51,12 @@
   }
 
   async function api(action, extra = {}) {
+    const protectedActions = ["validate_session", "logout", "summary", "history", "chart", "fx_quote", "routes", "transfer"];
+    const payload = {
+      action,
+      ...(protectedActions.includes(action) && walletToken ? { wallet_token: walletToken } : {}),
+      ...extra
+    };
     const response = await fetch(API, {
       method: "POST",
       headers: {
@@ -58,7 +64,7 @@
         "apikey": "sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_",
         "x-aqx-service-session": serviceToken
       },
-      body: JSON.stringify({ action, ...extra }),
+      body: JSON.stringify(payload),
       cache: "no-store",
       credentials: "omit"
     });
