@@ -118,6 +118,7 @@ window.AQX_WALLET_LIVE = true;
   function updateCreateButton() {
     const button = $("#mk");
     const host = $("#create [data-bot]");
+    const answer = host?.querySelector("input")?.value.trim() || "";
     const password = $("#p1")?.value || "";
     const confirm = $("#p2")?.value || "";
     const strong = password.length >= 12 &&
@@ -125,14 +126,15 @@ window.AQX_WALLET_LIVE = true;
       /[A-Z]/.test(password) &&
       /[0-9]/.test(password) &&
       /[^A-Za-z0-9]/.test(password) &&
-      !/\s/.test(password);
-    if (button) button.disabled = !(strong && password === confirm && host?.classList.contains("ok"));
+      !/\\s/.test(password);
+    const challengeReady = Boolean(challenge && answer && Date.now() - challenge.issued >= 1200);
+    if (button) button.disabled = !(strong && password === confirm && challengeReady);
   }
 
   function readChallenge() {
     const host = $("#create [data-bot]");
     const input = host?.querySelector("input");
-    if (!challenge || !input || !host.classList.contains("ok") ||
+    if (!challenge || !input || !input.value.trim() ||
         Date.now() - challenge.issued < 1200) throw new Error("bot_check_failed");
     return { challenge_token: challenge.token, challenge_answer: input.value.trim() };
   }
