@@ -213,6 +213,7 @@ $('#gT').textContent=first?`أهلاً بك يا ${name} 👋`:`مرحبًا ب�
 $('#gP').textContent=first?'يسعدنا انضمامك إلى AQX. محفظتك الرقمية بالدولار جاهزة للتفعيل: إيداع وسحب وتحويل فوري بأعلى معايير الحماية. لنبدأ بتأمينها بكلمة سر خاصة بك.':'سعداء برؤيتك من جديد. محفظتك محمية ومشفّرة وبانتظارك. أدخل كلمة السر لمتابعة إدارة أموالك بثقة.';
 $('#gL').textContent=first?'الخطوة التالية: إنشاء كلمة السر':'آخر دخول: '+fmt(new Date(+L.aqx_last));
 $('#gB').style.animation='pgr 3.2s linear forwards';
+sessionStorage.removeItem('aqx_in');
 if(sessionStorage.aqx_in!=='1')setTimeout(()=>show(first?'create':'login'),3300);
 /* ===== إنشاء كلمة السر ===== */
 const R={len:v=>v.length>=8,up:v=>/[A-Z]/.test(v),lo:v=>/[a-z]/.test(v),nu:v=>/\d/.test(v),sy:v=>/[^A-Za-z0-9\s]/.test(v),ns:v=>v.length>0&&!/\s/.test(v)};
