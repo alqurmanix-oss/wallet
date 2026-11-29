@@ -457,7 +457,7 @@
       }
     }, true);
 
-    $("#all")?.addEventListener("click", (event) => {
+    if ($("#all")) $("#all").onclick = (event) => {
       event.preventDefault();
       const modal = makeModal("سجل المعاملات", "");
       const table = document.createElement("table");
@@ -481,9 +481,9 @@
       close.textContent = "إغلاق";
       close.dataset.x = "";
       modal.panel.append(close);
-    });
+    };
 
-    $("#more")?.addEventListener("click", (event) => {
+    if ($("#more")) $("#more").onclick = (event) => {
       event.preventDefault();
       const modal = makeModal("تفاصيل المحفظة", "");
       const list = document.createElement("ul");
@@ -505,7 +505,7 @@
       close.textContent = "إغلاق";
       close.dataset.x = "";
       modal.panel.append(close);
-    });
+    };
 
     ["bell", "mail"].forEach((id) => {
       $("#" + id)?.addEventListener("click", (event) => {
@@ -515,15 +515,16 @@
       }, true);
     });
 
-    $("#lo")?.addEventListener("click", (event) => {
+    if ($("#lo")) $("#lo").onclick = (event) => {
       event.preventDefault();
       logout();
-    }, true);
+    };
   }
 
   async function start() {
     const app = $("#app");
     if (app) app.classList.add("hide");
+    await new Promise((resolve) => setTimeout(resolve, 3600));
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const received = fragment.get("aqx_service_session");
     if (received) {
