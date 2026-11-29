@@ -214,7 +214,7 @@ $('#gP').textContent=first?'يسعدنا انضمامك إلى AQX. محفظتك
 $('#gL').textContent=first?'الخطوة التالية: إنشاء كلمة السر':'آخر دخول: '+fmt(new Date(+L.aqx_last));
 $('#gB').style.animation='pgr 3.2s linear forwards';
 sessionStorage.removeItem('aqx_in');
-if(sessionStorage.aqx_in!=='1')setTimeout(()=>show(first?'create':'login'),3300);
+if(!window.AQX_WALLET_LIVE && sessionStorage.aqx_in!=='1')setTimeout(()=>show(first?'create':'login'),3300);
 /* ===== إنشاء كلمة السر ===== */
 const R={len:v=>v.length>=8,up:v=>/[A-Z]/.test(v),lo:v=>/[a-z]/.test(v),nu:v=>/\d/.test(v),sy:v=>/[^A-Za-z0-9\s]/.test(v),ns:v=>v.length>0&&!/\s/.test(v)};
 function chk(){const v=$('#p1').value;let n=0;$$('#rules li').forEach(li=>{const g=R[li.dataset.r](v);li.classList.toggle('ok',g);n+=g});
