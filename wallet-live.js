@@ -420,7 +420,7 @@ window.AQX_WALLET_LIVE = true;
       close.className = "btn";
       close.textContent = "إغلاق";
       close.dataset.x = "";
-      modal.panel.append(list, close);
+      modal.panel.append(close);
     };
 
     ["bell", "mail"].forEach((id) => {
