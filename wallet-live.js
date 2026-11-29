@@ -112,6 +112,7 @@ window.AQX_WALLET_LIVE = true;
     input.addEventListener("input", update);
     ["p1", "p2"].forEach((id) => $("#" + id)?.addEventListener("input", updateCreateButton));
     updateCreateButton();
+    window.setTimeout(update, 1250);
   }
 
   function updateCreateButton() {
