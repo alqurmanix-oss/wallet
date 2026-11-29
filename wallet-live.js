@@ -287,6 +287,9 @@
       const value = statCells[3].querySelector("b");
       if (value) value.textContent = "—";
     }
+    const infoRows = document.querySelectorAll(".cl .ln");
+    if (infoRows[1]?.querySelector("b")) infoRows[1].querySelector("b").textContent = "غير مفعّل";
+    if (infoRows[2]?.querySelector("b")) infoRows[2].querySelector("b").textContent = "غير مفعّل";
     const title = $(".un b");
     if (title && walletSummary.wallet_number) title.textContent = "محفظة AQX · " + walletSummary.wallet_number;
   }
