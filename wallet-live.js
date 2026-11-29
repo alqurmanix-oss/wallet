@@ -39,6 +39,12 @@ window.AQX_WALLET_LIVE = true;
     window.location.replace(DASHBOARD);
   }
 
+  async function closeWalletSession() {
+    try { await api("logout"); } catch {}
+    sessionStorage.removeItem(SERVICE_KEY);
+    window.location.replace(DASHBOARD);
+  }
+
   async function api(action, extra = {}) {
     const response = await fetch(API, {
       method: "POST",
@@ -255,7 +261,7 @@ window.AQX_WALLET_LIVE = true;
     showScreen("app");
     renderWallet();
     clearTimeout(expiryTimer);
-    expiryTimer = setTimeout(() => goDashboard(), 14 * 60 * 1000);
+    expiryTimer = setTimeout(() => closeWalletSession(), 14 * 60 * 1000);
   }
 
   function makeModal(title, bodyText) {
@@ -435,9 +441,7 @@ window.AQX_WALLET_LIVE = true;
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      try { await api("logout"); } catch {}
-      sessionStorage.removeItem(SERVICE_KEY);
-      goDashboard();
+      await closeWalletSession();
     };
   }
 
