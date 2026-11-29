@@ -13,6 +13,8 @@ window.AQX_WALLET_LIVE = true;
   let walletHistory = [];
   let providerRoutes = [];
   let walletChart = [];
+  let walletHistoryUnavailable = false;
+  let walletChartUnavailable = false;
   let expiryTimer = 0;
 
   const labels = {
@@ -182,8 +184,11 @@ window.AQX_WALLET_LIVE = true;
       const direction = String(row.direction || "").toLowerCase();
       const source = String(row.source_entity || "").toLowerCase();
       const amount = Math.abs(Number(row.amount || 0));
+      const entryType = String(row.entry_type || "").toLowerCase();
       let kind = "tr";
-      let signed = ["debit", "transfer_out", "withdrawal"].includes(String(row.direction || "").toLowerCase()) ? -amount : amount;
+      let signed = ["debit", "hold"].includes(entryType) ? -amount :
+        ["credit", "release"].includes(entryType) ? amount :
+        ["debit", "transfer_out", "withdrawal"].includes(direction) ? -amount : amount;
       if (source.includes("reward") || direction.includes("reward")) kind = "rw";
       else if (direction.includes("withdraw")) kind = "wd";
       else if (direction.includes("deposit")) kind = "dep";
@@ -196,18 +201,24 @@ window.AQX_WALLET_LIVE = true;
   }
 
   async function fetchWalletData() {
-    const [sum, history, routes, fx, chart] = await Promise.all([
+    const results = await Promise.allSettled([
       api("summary"),
       api("history", { limit: 50 }),
       api("routes"),
       api("fx_quote", { quote_currency: "EGP" }),
       api("chart", { period: "weekly" })
     ]);
+    if (results[0].status !== "fulfilled") throw results[0].reason;
+    const [sum, history, routes, fx, chart] = results.map((item) =>
+      item.status === "fulfilled" ? item.value : null
+    );
     walletSummary = sum.data || {};
-    walletHistory = mapHistory(history.data || []);
-    providerRoutes = Array.isArray(routes.data) ? routes.data : [];
-    walletSummary.display_rate = Number(fx.data?.rate || 0);
-    walletChart = Array.isArray(chart.data?.points) ? chart.data.points : [];
+    walletHistoryUnavailable = !history;
+    walletHistory = mapHistory(history?.data || []);
+    providerRoutes = Array.isArray(routes?.data) ? routes.data : [];
+    walletSummary.display_rate = Number(fx?.data?.rate || 0);
+    walletChartUnavailable = !chart;
+    walletChart = Array.isArray(chart?.data?.points) ? chart.data.points : [];
   }
 
   function renderWallet() {
@@ -223,7 +234,8 @@ window.AQX_WALLET_LIVE = true;
         ? "≈ " + new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2 }).format(balance * rate) + " EGP"
         : "≈ —";
     }
-    if ($("#ntx")) $("#ntx").textContent = String(walletSummary?.metrics?.transactions ?? walletHistory.length);
+    if ($("#ntx")) $("#ntx").textContent = walletSummary?.metrics?.transactions == null
+      ? "—" : String(walletSummary.metrics.transactions);
 
     const tbody = $("#txs");
     if (tbody) {
@@ -259,7 +271,7 @@ window.AQX_WALLET_LIVE = true;
         new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(rewardTotal);
     }
     if (statCells[2]?.querySelector("b")) statCells[2].querySelector("b").textContent =
-      String(metrics.transactions ?? walletHistory.length);
+      metrics.transactions == null ? "—" : String(metrics.transactions);
     if (statCells[3]?.querySelector("b")) statCells[3].querySelector("b").textContent =
       new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(metrics.pending || 0));
     renderWalletChart();
@@ -297,7 +309,9 @@ window.AQX_WALLET_LIVE = true;
     const points = Array.isArray(walletChart) ? walletChart : [];
     if (!points.length) {
       const empty = document.createElement("div");
-      empty.textContent = "لا توجد بيانات حركة مسجلة خلال الفترة المحددة.";
+      empty.textContent = walletChartUnavailable
+        ? "تعذر تحميل بيانات الرسم البياني الآن."
+        : "لا توجد حركة مالية مسجلة خلال الفترة المحددة.";
       empty.style.cssText = "height:100%;display:grid;place-items:center;color:#c4cce0;font-size:13px";
       plot.append(empty); return;
     }
@@ -512,6 +526,14 @@ window.AQX_WALLET_LIVE = true;
       const modal = makeModal("سجل المعاملات", "");
       const table = document.createElement("table");
       const body = document.createElement("tbody");
+      if (walletHistoryUnavailable) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 3;
+        cell.textContent = "تعذر تحميل سجل المعاملات الآن.";
+        row.append(cell);
+        body.append(row);
+      }
       walletHistory.forEach((item) => {
         const row = document.createElement("tr");
         const date = document.createElement("td");
