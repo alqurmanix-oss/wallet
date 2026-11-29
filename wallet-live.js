@@ -12,6 +12,7 @@ window.AQX_WALLET_LIVE = true;
   let walletSummary = null;
   let walletHistory = [];
   let providerRoutes = [];
+  let walletChart = [];
   let expiryTimer = 0;
 
   const labels = {
@@ -182,7 +183,7 @@ window.AQX_WALLET_LIVE = true;
       const source = String(row.source_entity || "").toLowerCase();
       const amount = Math.abs(Number(row.amount || 0));
       let kind = "tr";
-      let signed = row.entry_type === "debit" ? -amount : amount;
+      let signed = ["debit", "transfer_out", "withdrawal"].includes(String(row.direction || "").toLowerCase()) ? -amount : amount;
       if (source.includes("reward") || direction.includes("reward")) kind = "rw";
       else if (direction.includes("withdraw")) kind = "wd";
       else if (direction.includes("deposit")) kind = "dep";
@@ -190,21 +191,23 @@ window.AQX_WALLET_LIVE = true;
       const date = new Date(row.created_at);
       const stamp = Number.isNaN(date.getTime()) ? "" :
         date.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
-      return { kind, amount: signed, stamp, status: row.status || "posted" };
+      return { kind, amount: signed, stamp, status: row.status || "posted", source: row.source_entity || "", createdAt: row.created_at, provider: row.provider || "" };
     });
   }
 
   async function fetchWalletData() {
-    const [sum, history, routes, fx] = await Promise.all([
+    const [sum, history, routes, fx, chart] = await Promise.all([
       api("summary"),
       api("history", { limit: 50 }),
       api("routes"),
-      api("fx_quote", { quote_currency: "EGP" })
+      api("fx_quote", { quote_currency: "EGP" }),
+      api("chart", { period: "weekly" })
     ]);
     walletSummary = sum.data || {};
     walletHistory = mapHistory(history.data || []);
     providerRoutes = Array.isArray(routes.data) ? routes.data : [];
     walletSummary.display_rate = Number(fx.data?.rate || 0);
+    walletChart = Array.isArray(chart.data?.points) ? chart.data.points : [];
   }
 
   function renderWallet() {
@@ -248,13 +251,78 @@ window.AQX_WALLET_LIVE = true;
     if (statCells[0]?.querySelector(".pill")) {
       statCells[0].querySelector(".pill").textContent = walletSummary.status === "active" ? "مفعلة" : "موقوفة";
     }
-    if (statCells[1]?.querySelector("b")) statCells[1].querySelector("b").textContent = "—";
+    const metrics = walletSummary?.metrics || {};
+    const rewardTotal = walletHistory.filter((item) => item.kind === "rw" && item.amount > 0)
+      .reduce((total, item) => total + item.amount, 0);
+    if (statCells[1]) {
+      if (statCells[1].querySelector("b")) statCells[1].querySelector("b").textContent =
+        new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(rewardTotal);
+    }
     if (statCells[2]?.querySelector("b")) statCells[2].querySelector("b").textContent =
-      String(walletSummary?.metrics?.transactions ?? walletHistory.length);
-    if (statCells[3]?.querySelector("b")) statCells[3].querySelector("b").textContent = "—";
+      String(metrics.transactions ?? walletHistory.length);
+    if (statCells[3]?.querySelector("b")) statCells[3].querySelector("b").textContent =
+      new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(metrics.pending || 0));
+    renderWalletChart();
     const title = $(".un b");
     if (title && walletSummary.wallet_number) title.textContent = "محفظة AQX · " + walletSummary.wallet_number;
     if ($("#uname")) $("#uname").textContent = walletSummary.wallet_name || "محفظتك";
+  }
+
+  function renderWalletChart() {
+    let panel = document.getElementById("aqx-wallet-live-chart");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "aqx-wallet-live-chart";
+      panel.style.cssText = "margin:18px 0;padding:20px;border:1px solid rgba(211,177,93,.35);border-radius:20px;background:linear-gradient(145deg,#101e49,#091638);color:#f7f2e5;box-shadow:0 18px 45px rgba(7,20,55,.18)";
+      const heading = document.createElement("div");
+      heading.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px";
+      const title = document.createElement("strong"); title.textContent = "حركة رصيد المحفظة";
+      title.style.cssText = "font-size:16px;color:#f0d58c";
+      const period = document.createElement("span"); period.textContent = "آخر 7 أيام · USD";
+      period.style.cssText = "font-size:11px;color:#c4cce0";
+      heading.append(title, period);
+      const graph = document.createElement("div"); graph.id = "aqx-wallet-chart-plot";
+      graph.style.cssText = "height:150px;position:relative;width:100%";
+      const footer = document.createElement("div");
+      footer.textContent = "البيانات مستمدة من دفتر الأستاذ المالي للمحفظة.";
+      footer.style.cssText = "margin-top:10px;font-size:11px;color:#aeb9d2";
+      panel.append(heading, graph, footer);
+      const anchor = document.querySelector("#adTop") || document.querySelector(".r4");
+      if (anchor?.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
+      else document.querySelector("#app main")?.prepend(panel);
+    }
+    const plot = document.getElementById("aqx-wallet-chart-plot");
+    if (!plot) return;
+    plot.replaceChildren();
+    const points = Array.isArray(walletChart) ? walletChart : [];
+    if (!points.length) {
+      const empty = document.createElement("div");
+      empty.textContent = "لا توجد بيانات حركة مسجلة خلال الفترة المحددة.";
+      empty.style.cssText = "height:100%;display:grid;place-items:center;color:#c4cce0;font-size:13px";
+      plot.append(empty); return;
+    }
+    const values = points.map((point) => Number(point.amount || 0));
+    const min = Math.min(0, ...values), max = Math.max(1, ...values);
+    const width = Math.max(plot.clientWidth || 280, 280), height = 142, pad = 12;
+    const coords = values.map((value, index) => [
+      pad + (points.length < 2 ? 0 : index * (width - pad * 2) / (points.length - 1)),
+      height - pad - ((value - min) / (max - min || 1)) * (height - pad * 2)
+    ]);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.style.cssText = "width:100%;height:142px;overflow:visible";
+    const poly = document.createElementNS(svg.namespaceURI, "polyline");
+    poly.setAttribute("points", coords.map((p) => p.join(",")).join(" "));
+    poly.setAttribute("fill", "none"); poly.setAttribute("stroke", "#e2c477");
+    poly.setAttribute("stroke-width", "3"); poly.setAttribute("stroke-linecap", "round");
+    poly.setAttribute("stroke-linejoin", "round"); svg.append(poly);
+    coords.forEach(([x,y]) => {
+      const dot = document.createElementNS(svg.namespaceURI, "circle");
+      dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", "3.5");
+      dot.setAttribute("fill", "#f5d98d"); svg.append(dot);
+    });
+    plot.append(svg);
   }
 
   function showApp() {
