@@ -203,18 +203,18 @@
     localStorage.setItem("aqx_bal", String(balance));
     if (summary.wallet_number) localStorage.setItem("aqx_wid", summary.wallet_number);
     if (summary.wallet_name) localStorage.setItem("aqx_name", summary.wallet_name);
-    window.bal = balance;
-    window.TX = history;
-    window.ntx = Number(summary.metrics?.transactions || history.length);
+    bal = balance;
+    TX = history;
+    ntx = Number(summary.metrics?.transactions || history.length);
     if (typeof window.enter === "function") window.enter(true);
-    window.bal = balance;
-    window.TX = history;
-    window.ntx = Number(summary.metrics?.transactions || history.length);
+    bal = balance;
+    TX = history;
+    ntx = Number(summary.metrics?.transactions || history.length);
     if (typeof window.renderBal === "function") window.renderBal();
     if (typeof window.renderTx === "function") window.renderTx();
     const statCells = document.querySelectorAll(".r4 .st");
     if (statCells[0]) statCells[0].querySelector(".pill")?.replaceChildren(document.createTextNode(summary.status === "active" ? "مفعلة" : "موقوفة"));
-    if (statCells[2]) statCells[2].querySelector("b")?.replaceChildren(document.createTextNode(String(window.ntx)));
+    if (statCells[2]) statCells[2].querySelector("b")?.replaceChildren(document.createTextNode(String(ntx)));
     const fxRate = fx.data?.rate;
     if (fxRate && Number.isFinite(Number(fxRate))) {
       const loc = $("#loc");
