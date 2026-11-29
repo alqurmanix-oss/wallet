@@ -55,6 +55,7 @@
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "apikey": "sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_",
         "x-aqx-service-session": serviceToken
       },
       body: JSON.stringify({ action, ...extra }),
