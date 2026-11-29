@@ -433,6 +433,8 @@ window.AQX_WALLET_LIVE = true;
 
     if ($("#lo")) $("#lo").onclick = async (event) => {
       event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
       try { await api("logout"); } catch {}
       sessionStorage.removeItem(SERVICE_KEY);
       goDashboard();
