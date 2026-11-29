@@ -364,6 +364,7 @@
     note.maxLength = 240;
     const error = document.createElement("div");
     error.className = "err";
+    const idempotencyKey = crypto.randomUUID();
     const confirm = document.createElement("button");
     confirm.className = "btn";
     confirm.textContent = "تأكيد التحويل";
@@ -390,7 +391,7 @@
           recipient_wallet_number: recipient,
           amount,
           currency_code: "USD",
-          idempotency_key: crypto.randomUUID(),
+          idempotency_key: idempotencyKey,
           note: note.value.trim()
         });
         await reloadData();
