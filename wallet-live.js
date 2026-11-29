@@ -5,32 +5,45 @@
   const ID_LOGIN = "https://id.alqurmanix.com/login.html";
   const SERVICE_KEY = "aqx_wallet_service_session";
   const WALLET_KEY = "aqx_wallet_access_token";
-  const $ = (s) => document.querySelector(s);
-  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const $ = (selector) => document.querySelector(selector);
   let serviceToken = "";
   let walletToken = "";
   let challenge = null;
   let profile = null;
-  let summary = null;
-  let routes = [];
+  let walletSummary = null;
+  let walletHistory = [];
+  let providerRoutes = [];
   let expiryTimer = 0;
 
-  function message(target, text) {
-    const node = $(target);
-    if (node) node.textContent = text;
-  }
+  const labels = {
+    dep: ["إيداع أموال", "⬇️"],
+    wd: ["سحب أموال", "⬆️"],
+    rw: ["مكافأة", "⭐"],
+    tr: ["تحويل أموال", "🔁"]
+  };
 
   function showScreen(id) {
-    if (typeof window.show === "function") window.show(id);
-    else {
-      ["gate", "create", "login", "app"].forEach((name) => {
-        const node = document.getElementById(name);
-        if (node) node.classList.toggle("hide", name !== id);
-      });
-    }
+    ["gate", "create", "login", "app"].forEach((name) => {
+      const node = document.getElementById(name);
+      if (node) node.classList.toggle("hide", name !== id);
+    });
+    window.scrollTo(0, 0);
   }
 
-  function goToIdentity() {
+  function showApp() {
+    showScreen("app");
+    sessionStorage.setItem("aqx_in", "1");
+    const name = walletSummary?.wallet_name || "محفظتك";
+    if ($("#uname")) $("#uname").textContent = name;
+    renderWallet();
+    clearTimeout(expiryTimer);
+    expiryTimer = setTimeout(
+      () => logout("انتهت جلسة المحفظة لحماية حسابك. سجّل الدخول مرة أخرى."),
+      9 * 60 * 1000
+    );
+  }
+
+  function identityLogin() {
     const target = "https://wallet.alqurmanix.com/wallet.html";
     const url = new URL(ID_LOGIN);
     url.searchParams.set("return_to", target);
@@ -77,46 +90,69 @@
     return map[error.message] || "تعذر إتمام العملية حاليًا. حاول مرة أخرى.";
   }
 
-  function setChallenge(formId, buttonId) {
-    return api("challenge").then((data) => {
-      challenge = { token: data.token, issued: Date.now(), formId };
-      const host = document.querySelector("#" + formId + " [data-bot]");
-      if (!host) throw new Error("challenge_view_missing");
-      host.classList.remove("ok");
-      host.innerHTML = "";
-      const label = document.createElement("span");
-      label.textContent = data.question;
-      const input = document.createElement("input");
-      input.type = "text";
-      input.inputMode = "numeric";
-      input.maxLength = 2;
-      input.autocomplete = "off";
-      input.setAttribute("aria-label", "إجابة اختبار الحماية");
-      host.append(label, input);
-      const button = $("#" + buttonId);
-      if (button) button.disabled = true;
-      input.addEventListener("input", () => {
-        const expected = Number(input.value) > 0 && input.value.trim().length > 0;
-        host.classList.toggle("ok", expected && Date.now() - challenge.issued >= 1200);
-        if (typeof window.chk === "function") window.chk();
-        if (button && formId === "login") button.disabled = !host.classList.contains("ok");
-        if (button && formId === "create") {
-          const p1 = $("#p1")?.value || "";
-          const p2 = $("#p2")?.value || "";
-          button.disabled = !(p1.length >= 12 && p1 === p2 && host.classList.contains("ok"));
-        }
-      });
-      return input;
-    });
+  function setError(selector, error) {
+    const node = $(selector);
+    if (node) node.textContent = explain(error);
   }
 
-  function challengeAnswer(formId) {
+  async function requestChallenge(formId, buttonId) {
+    const data = await api("challenge");
+    challenge = { token: data.token, issued: Date.now(), formId };
+    const host = document.querySelector("#" + formId + " [data-bot]");
+    if (!host) throw new Error("challenge_view_missing");
+    host.classList.remove("ok");
+    host.replaceChildren();
+    const label = document.createElement("span");
+    label.textContent = data.question;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.maxLength = 2;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "إجابة اختبار الحماية");
+    host.append(label, input);
+    const button = $("#" + buttonId);
+    if (button) button.disabled = true;
+
+    const update = () => {
+      const ready = input.value.trim().length > 0 && Date.now() - challenge.issued >= 1200;
+      host.classList.toggle("ok", ready);
+      if (formId === "login") {
+        if (button) button.disabled = !(ready && ($("#lp")?.value || "").length > 0);
+      } else {
+        updateCreateButton();
+      }
+    };
+    input.addEventListener("input", update);
+    if (formId === "create") {
+      ["p1", "p2"].forEach((id) => $("#" + id)?.addEventListener("input", updateCreateButton));
+    } else {
+      $("#lp")?.addEventListener("input", update);
+    }
+    return input;
+  }
+
+  function updateCreateButton() {
+    const button = $("#mk");
+    const host = $("#create [data-bot]");
+    const password = $("#p1")?.value || "";
+    const confirm = $("#p2")?.value || "";
+    const strong = password.length >= 12 &&
+      /[a-z]/.test(password) &&
+      /[A-Z]/.test(password) &&
+      /[0-9]/.test(password) &&
+      /[^A-Za-z0-9]/.test(password) &&
+      !/\s/.test(password);
+    if (button) button.disabled = !(strong && password === confirm && host?.classList.contains("ok"));
+  }
+
+  function readChallenge(formId) {
     const host = document.querySelector("#" + formId + " [data-bot]");
     const input = host?.querySelector("input");
-    if (!challenge || challenge.formId !== formId || !input || !host.classList.contains("ok")) {
+    if (!challenge || challenge.formId !== formId || !input ||
+        !host.classList.contains("ok") || Date.now() - challenge.issued < 1200) {
       throw new Error("bot_check_failed");
     }
-    if (Date.now() - challenge.issued < 1200) throw new Error("bot_check_failed");
     return { challenge_token: challenge.token, challenge_answer: input.value.trim() };
   }
 
@@ -125,28 +161,27 @@
     profile = data;
     if (!data.wallet_exists || data.wallet_status !== "active") {
       showScreen("login");
-      message("#e2", explain(new Error("wallet_not_found")));
+      setError("#e2", new Error("wallet_not_found"));
       return;
     }
     if (data.password_set) {
       showScreen("login");
-      await setChallenge("login", "go");
+      await requestChallenge("login", "go");
     } else {
       showScreen("create");
-      await setChallenge("create", "mk");
+      await requestChallenge("create", "mk");
     }
   }
 
-  async function createWalletPassword() {
+  async function createPassword() {
     const button = $("#mk");
-    const errorBox = $("#e1");
-    const password = $("#p1")?.value || "";
-    const confirm = $("#p2")?.value || "";
     try {
+      const proof = readChallenge("create");
+      const password = $("#p1")?.value || "";
+      const confirm = $("#p2")?.value || "";
       if (password.length < 12 || password !== confirm) {
         throw new Error("password_policy_or_confirmation_failed");
       }
-      const proof = challengeAnswer("create");
       button.disabled = true;
       const result = await api("set_password", {
         ...proof,
@@ -157,81 +192,216 @@
       if (result.password_created !== true) throw new Error("password_creation_failed");
       $("#p1").value = "";
       $("#p2").value = "";
-      message("#e1", "تم إنشاء كلمة مرور المحفظة. سجّل الدخول الآن.");
+      if ($("#e1")) $("#e1").textContent = "تم إنشاء كلمة مرور المحفظة. سجّل الدخول الآن.";
       showScreen("login");
-      await setChallenge("login", "go");
+      await requestChallenge("login", "go");
     } catch (error) {
-      message("#e1", explain(error));
+      setError("#e1", error);
       if (button) button.disabled = false;
-      try { await setChallenge("create", "mk"); } catch {}
+      try { await requestChallenge("create", "mk"); } catch {}
     }
   }
 
-  function transactionRows(rows) {
-    const dateText = (value) => {
-      const date = new Date(value);
-      return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
-    };
+  function mapHistory(rows) {
     return (Array.isArray(rows) ? rows : []).map((row) => {
-      const entry = row.entry_type;
       const direction = String(row.direction || "").toLowerCase();
       const source = String(row.source_entity || "").toLowerCase();
-      const amount = Number(row.amount || 0);
+      const entry = row.entry_type;
+      const amount = Math.abs(Number(row.amount || 0));
       let kind = "tr";
-      let signed = entry === "debit" ? -Math.abs(amount) : Math.abs(amount);
+      let signed = entry === "debit" ? -amount : amount;
       if (source.includes("reward") || direction.includes("reward")) kind = "rw";
       else if (direction.includes("withdraw")) kind = "wd";
       else if (direction.includes("deposit")) kind = "dep";
       else if (direction.includes("transfer") || row.provider === "aqx_internal") kind = "tr";
-      return [kind, signed, dateText(row.created_at)];
+      const date = new Date(row.created_at);
+      const stamp = Number.isNaN(date.getTime())
+        ? ""
+        : date.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
+      return { kind, amount: signed, date, stamp, status: row.status || "posted" };
     });
   }
 
-  async function loadWalletData() {
-    const [sum, hist, routeData, fx] = await Promise.all([
+  async function fetchWalletData() {
+    const [sum, history, routes, fx] = await Promise.all([
       api("summary"),
       api("history", { limit: 50 }),
       api("routes"),
       api("fx_quote", { quote_currency: "EGP" })
     ]);
-    summary = sum.data || {};
-    routes = Array.isArray(routeData.data) ? routeData.data : [];
-    const accounts = Array.isArray(summary.accounts) ? summary.accounts : [];
-    const usdAccount = accounts.find((item) => item.currency === "USD" && item.scope === "central") || accounts[0];
-    const balance = Number(usdAccount?.balance || 0);
-    const history = transactionRows(hist.data || []);
-    localStorage.setItem("aqx_bal", String(balance));
-    if (summary.wallet_number) localStorage.setItem("aqx_wid", summary.wallet_number);
-    if (summary.wallet_name) localStorage.setItem("aqx_name", summary.wallet_name);
-    bal = balance;
-    TX = history;
-    ntx = Number(summary.metrics?.transactions || history.length);
-    if (typeof window.enter === "function") window.enter(true);
-    bal = balance;
-    TX = history;
-    ntx = Number(summary.metrics?.transactions || history.length);
-    if (typeof window.renderBal === "function") window.renderBal();
-    if (typeof window.renderTx === "function") window.renderTx();
-    const statCells = document.querySelectorAll(".r4 .st");
-    if (statCells[0]) statCells[0].querySelector(".pill")?.replaceChildren(document.createTextNode(summary.status === "active" ? "مفعلة" : "موقوفة"));
-    if (statCells[2]) statCells[2].querySelector("b")?.replaceChildren(document.createTextNode(String(ntx)));
-    const fxRate = fx.data?.rate;
-    if (fxRate && Number.isFinite(Number(fxRate))) {
-      const loc = $("#loc");
-      if (loc && !loc.textContent.includes("••••")) {
-        loc.textContent = "≈ " + new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2 }).format(balance * Number(fxRate)) + " EGP";
-      }
+    walletSummary = sum.data || {};
+    walletHistory = mapHistory(history.data || []);
+    providerRoutes = Array.isArray(routes.data) ? routes.data : [];
+    walletSummary.display_rate = Number(fx.data?.rate || 0);
+    return walletSummary;
+  }
+
+  function renderWallet() {
+    const accounts = Array.isArray(walletSummary?.accounts) ? walletSummary.accounts : [];
+    const account = accounts.find((item) => item.currency === "USD" && item.scope === "central") || accounts[0];
+    const balance = Number(account?.balance || 0);
+    if ($("#bal")) $("#bal").textContent = new Intl.NumberFormat("en-US", {
+      style: "currency", currency: "USD"
+    }).format(balance);
+    if ($("#loc")) {
+      const rate = Number(walletSummary?.display_rate || 0);
+      $("#loc").textContent = rate > 0
+        ? "≈ " + new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2 }).format(balance * rate) + " EGP"
+        : "≈ —";
     }
-    const walletNumber = summary.wallet_number || "";
-    const header = document.querySelector(".un b");
-    if (header && walletNumber) header.textContent = "محفظة AQX · " + walletNumber;
-    return { balance, history };
+    if ($("#ntx")) $("#ntx").textContent = String(walletSummary?.metrics?.transactions ?? walletHistory.length);
+
+    const tbody = $("#txs");
+    if (tbody) {
+      tbody.replaceChildren();
+      walletHistory.slice(0, 6).forEach((item) => {
+        const row = document.createElement("tr");
+        const date = document.createElement("td");
+        const type = document.createElement("td");
+        const amount = document.createElement("td");
+        const status = document.createElement("td");
+        date.textContent = item.stamp;
+        type.textContent = (labels[item.kind] || labels.tr).join(" ");
+        amount.textContent = (item.amount >= 0 ? "+" : "−") + " " +
+          new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Math.abs(item.amount));
+        const badge = document.createElement("span");
+        badge.className = "ok2";
+        badge.textContent = item.status === "posted" ? "مكتمل" : item.status;
+        status.append(badge);
+        row.append(date, type, amount, status);
+        tbody.append(row);
+      });
+    }
+
+    const statCells = document.querySelectorAll(".r4 .st");
+    if (statCells[0]) {
+      const pill = statCells[0].querySelector(".pill");
+      if (pill) pill.textContent = walletSummary.status === "active" ? "مفعلة" : "موقوفة";
+    }
+    if (statCells[1]) {
+      const value = statCells[1].querySelector("b");
+      if (value) value.textContent = "—";
+    }
+    if (statCells[3]) {
+      const value = statCells[3].querySelector("b");
+      if (value) value.textContent = "—";
+    }
+    const title = $(".un b");
+    if (title && walletSummary.wallet_number) title.textContent = "محفظة AQX · " + walletSummary.wallet_number;
+  }
+
+  function makeModal(title, bodyText) {
+    const root = $("#mroot") || document.body;
+    const overlay = document.createElement("div");
+    overlay.className = "mv";
+    const panel = document.createElement("div");
+    panel.className = "mb";
+    const heading = document.createElement("h2");
+    heading.textContent = title;
+    panel.append(heading);
+    if (bodyText) {
+      const paragraph = document.createElement("p");
+      paragraph.className = "s";
+      paragraph.style.margin = "12px 0";
+      paragraph.textContent = bodyText;
+      panel.append(paragraph);
+    }
+    overlay.append(panel);
+    root.append(overlay);
+    overlay.addEventListener("click", (event) => {
+      if (event.target === overlay || event.target.closest("[data-x]")) overlay.remove();
+    });
+    return { overlay, panel };
+  }
+
+  function unavailable(title) {
+    const modal = makeModal(title, "هذه العملية غير مفعّلة في محرك المحفظة حاليًا. لن يتم تسجيل معاملة تجريبية أو خصم أي مبلغ.");
+    const button = document.createElement("button");
+    button.className = "btn";
+    button.textContent = "حسنًا";
+    button.dataset.x = "";
+    modal.panel.append(button);
+  }
+
+  async function reloadData() {
+    await api("validate_session", { wallet_token: walletToken });
+    await fetchWalletData();
+    renderWallet();
+  }
+
+  function transferDialog() {
+    const modal = makeModal("تحويل داخلي بالدولار", "");
+    const form = document.createElement("div");
+    form.className = "fm";
+    const makeField = (labelText, id, type, placeholder) => {
+      const label = document.createElement("label");
+      label.textContent = labelText;
+      const input = document.createElement("input");
+      input.id = id;
+      input.type = type;
+      input.placeholder = placeholder;
+      input.autocomplete = "off";
+      if (type === "number") {
+        input.min = "0.01";
+        input.step = "0.01";
+      }
+      form.append(label, input);
+      return input;
+    };
+    makeField("رقم محفظة المستلم", "aqx-recipient", "text", "AQW-XXXXXXXXXXXXXXXX");
+    makeField("المبلغ بالدولار", "aqx-amount", "number", "0.00");
+    const note = makeField("ملاحظة اختيارية", "aqx-note", "text", "ملاحظة التحويل");
+    note.maxLength = 240;
+    const error = document.createElement("div");
+    error.className = "err";
+    const confirm = document.createElement("button");
+    confirm.className = "btn";
+    confirm.textContent = "تأكيد التحويل";
+    const cancel = document.createElement("button");
+    cancel.className = "btn gl";
+    cancel.textContent = "إلغاء";
+    cancel.dataset.x = "";
+    modal.panel.append(form, error, confirm, cancel);
+    confirm.addEventListener("click", async () => {
+      const recipient = $("#aqx-recipient").value.trim().toUpperCase();
+      const amount = Number($("#aqx-amount").value);
+      if (!/^AQW-[A-Z0-9]{16}$/.test(recipient)) {
+        error.textContent = "أدخل رقم محفظة صحيحًا بصيغة AQW- متبوعًا بـ16 حرفًا أو رقمًا.";
+        return;
+      }
+      if (!Number.isFinite(amount) || amount <= 0) {
+        error.textContent = "أدخل مبلغًا صحيحًا أكبر من صفر.";
+        return;
+      }
+      confirm.disabled = true;
+      try {
+        await api("transfer", {
+          wallet_token: walletToken,
+          recipient_wallet_number: recipient,
+          amount,
+          currency_code: "USD",
+          idempotency_key: crypto.randomUUID(),
+          note: note.value.trim()
+        });
+        await reloadData();
+        modal.overlay.remove();
+        const done = makeModal("تم تنفيذ التحويل الداخلي", "تم تسجيل التحويل بالدولار وتحديث الرصيد والسجل من قاعدة البيانات.");
+        const close = document.createElement("button");
+        close.className = "btn";
+        close.textContent = "حسنًا";
+        close.dataset.x = "";
+        done.panel.append(close);
+      } catch (failure) {
+        error.textContent = explain(failure);
+        confirm.disabled = false;
+      }
+    });
   }
 
   async function loginWallet() {
     const button = $("#go");
     try {
-      const proof = challengeAnswer("login");
+      const proof = readChallenge("login");
       button.disabled = true;
       const result = await api("login", {
         ...proof,
@@ -242,154 +412,164 @@
       walletToken = result.wallet_token;
       sessionStorage.setItem(WALLET_KEY, walletToken);
       $("#lp").value = "";
-      const loaded = await loadWalletData();
-      showScreen("app");
-      const expires = Date.parse(result.expires_at);
-      const remaining = Number.isFinite(expires) ? Math.max(1000, expires - Date.now()) : 9 * 60 * 1000;
-      clearTimeout(expiryTimer);
-      expiryTimer = setTimeout(() => logout("انتهت جلسة المحفظة لحماية حسابك. سجّل الدخول مرة أخرى."), Math.min(remaining, 9 * 60 * 1000));
+      await fetchWalletData();
+      showApp();
     } catch (error) {
-      message("#e2", explain(error));
+      setError("#e2", error);
       if (button) button.disabled = false;
-      try { await setChallenge("login", "go"); } catch {}
+      try { await requestChallenge("login", "go"); } catch {}
     }
   }
 
-  async function reloadData() {
-    if (!walletToken) throw new Error("wallet_session_expired");
-    await api("validate_session", { wallet_token: walletToken });
-    return loadWalletData();
-  }
-
-  async function logout(text) {
+  async function logout(reason) {
     clearTimeout(expiryTimer);
     try {
       if (walletToken) await api("logout", { wallet_token: walletToken });
     } catch {}
     walletToken = "";
-    serviceToken = "";
     sessionStorage.removeItem(WALLET_KEY);
-    sessionStorage.removeItem(SERVICE_KEY);
     sessionStorage.removeItem("aqx_in");
-    if (text) {
+    if (reason) {
       showScreen("login");
-      message("#e2", text);
-      try { await setChallenge("login", "go"); } catch {}
+      setError("#e2", new Error("wallet_session_expired"));
+      if ($("#e2")) $("#e2").textContent = reason;
+      try { await requestChallenge("login", "go"); } catch {}
     } else {
-      goToIdentity();
+      serviceToken = "";
+      sessionStorage.removeItem(SERVICE_KEY);
+      identityLogin();
     }
   }
 
-  function showUnavailable(label) {
-    const m = window.modal(
-      '<div class="crown">🛡️</div><h2>' + label + '</h2><p class="s" style="margin:12px 0">هذه العملية غير مفعّلة في محرك المحفظة حاليًا. لن يتم تسجيل معاملة تجريبية أو خصم أي مبلغ.</p><button class="btn" data-x>حسنًا</button>',
-      1
-    );
-    return m;
-  }
-
-  function transferDialog() {
-    const m = window.modal(
-      '<div class="crown">🔁</div><h2>تحويل داخلي بالدولار</h2><div class="fm"><label>رقم محفظة المستلم</label><input id="aqx-recipient" placeholder="AQW-XXXXXXXXXXXXXXXX" style="direction:ltr" autocomplete="off"><label>المبلغ بالدولار</label><input id="aqx-amount" type="number" min="0.01" step="0.01" placeholder="0.00" inputmode="decimal"><label>ملاحظة اختيارية</label><input id="aqx-note" maxlength="240" placeholder="ملاحظة التحويل"></div><div class="err" id="aqx-transfer-error"></div><button class="btn" id="aqx-transfer-confirm">تأكيد التحويل</button><button class="btn gl" data-x style="margin-top:8px">إلغاء</button>',
-      1
-    );
-    $("#aqx-transfer-confirm").onclick = async () => {
-      const recipient = $("#aqx-recipient").value.trim().toUpperCase();
-      const amount = Number($("#aqx-amount").value);
-      const err = $("#aqx-transfer-error");
-      if (!/^AQW-[A-Z0-9]{16}$/.test(recipient)) {
-        err.textContent = "أدخل رقم محفظة صحيحًا بصيغة AQW- متبوعًا بـ16 حرفًا أو رقمًا.";
-        return;
-      }
-      if (!Number.isFinite(amount) || amount <= 0) {
-        err.textContent = "أدخل مبلغًا صحيحًا أكبر من صفر.";
-        return;
-      }
-      const confirm = $("#aqx-transfer-confirm");
-      confirm.disabled = true;
-      try {
-        const result = await api("transfer", {
-          wallet_token: walletToken,
-          recipient_wallet_number: recipient,
-          amount,
-          currency_code: "USD",
-          idempotency_key: crypto.randomUUID(),
-          note: $("#aqx-note").value.trim()
-        });
-        await reloadData();
-        m.remove();
-        window.modal(
-          '<div class="tick">✓</div><h2>تم تنفيذ التحويل الداخلي</h2><p class="s" style="margin:10px 0">المبلغ: ' + new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount) + '</p><button class="btn" data-x>حسنًا</button>',
-          1
-        );
-      } catch (error) {
-        err.textContent = explain(error);
-        confirm.disabled = false;
-      }
-    };
-    return m;
-  }
-
-  function installGuards() {
+  function installActions() {
     document.addEventListener("click", (event) => {
       const action = event.target.closest("[data-tx]");
       if (action) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (action.dataset.tx === "tr") transferDialog();
-        else showUnavailable(action.dataset.tx === "dep" ? "الإيداع غير متاح بعد" : "السحب غير متاح بعد");
-        return;
-      }
-      if (event.target.closest("#bell,#mail")) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        showUnavailable("الإشعارات والرسائل غير مرتبطة بعد");
+        if (action.dataset.tx === "tr") {
+          const route = providerRoutes.find((item) => item.provider_code === "aqx_internal");
+          if (route?.enabled) transferDialog();
+          else unavailable("التحويل الداخلي غير متاح حاليًا");
+        } else {
+          unavailable(action.dataset.tx === "dep" ? "الإيداع غير متاح بعد" : "السحب غير متاح بعد");
+        }
       }
     }, true);
 
-    const logoutButton = $("#lo");
-    if (logoutButton) logoutButton.onclick = (event) => {
+    $("#all")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      const modal = makeModal("سجل المعاملات", "");
+      const table = document.createElement("table");
+      const body = document.createElement("tbody");
+      walletHistory.forEach((item) => {
+        const row = document.createElement("tr");
+        const date = document.createElement("td");
+        const kind = document.createElement("td");
+        const amount = document.createElement("td");
+        date.textContent = item.stamp;
+        kind.textContent = (labels[item.kind] || labels.tr).join(" ");
+        amount.textContent = (item.amount >= 0 ? "+" : "−") +
+          new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Math.abs(item.amount));
+        row.append(date, kind, amount);
+        body.append(row);
+      });
+      table.append(body);
+      modal.panel.append(table);
+      const close = document.createElement("button");
+      close.className = "btn";
+      close.textContent = "إغلاق";
+      close.dataset.x = "";
+      modal.panel.append(close);
+    });
+
+    $("#more")?.addEventListener("click", (event) => {
+      event.preventDefault();
+      const modal = makeModal("تفاصيل المحفظة", "");
+      const list = document.createElement("ul");
+      list.className = "fl";
+      [
+        "العملة الأساسية: USD",
+        "رقم المحفظة: " + (walletSummary?.wallet_number || "—"),
+        "حالة المحفظة: " + (walletSummary?.status || "—"),
+        "عدد المعاملات: " + String(walletSummary?.metrics?.transactions ?? walletHistory.length),
+        "الإيداع والسحب الخارجيان غير متاحين حتى اكتمال ربط مزودي الدفع."
+      ].forEach((value) => {
+        const item = document.createElement("li");
+        item.textContent = value;
+        list.append(item);
+      });
+      modal.panel.append(list);
+      const close = document.createElement("button");
+      close.className = "btn";
+      close.textContent = "إغلاق";
+      close.dataset.x = "";
+      modal.panel.append(close);
+    });
+
+    ["bell", "mail"].forEach((id) => {
+      $("#" + id)?.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        unavailable("هذه الخدمة لم تُربط بمحرك المحفظة بعد");
+      }, true);
+    });
+
+    $("#lo")?.addEventListener("click", (event) => {
       event.preventDefault();
       logout();
-    };
-
-    window.addEventListener("pagehide", () => {
-      clearTimeout(expiryTimer);
-    });
+    }, true);
   }
 
   async function start() {
-    await wait(3600);
-    const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("aqx_service_session");
-    if (fromHash) {
-      serviceToken = fromHash;
+    const app = $("#app");
+    if (app) app.classList.add("hide");
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const received = fragment.get("aqx_service_session");
+    if (received) {
+      serviceToken = received;
       sessionStorage.setItem(SERVICE_KEY, serviceToken);
       history.replaceState(null, "", window.location.pathname + window.location.search);
     } else {
       serviceToken = sessionStorage.getItem(SERVICE_KEY) || "";
     }
+
     if (serviceToken.length < 40) {
-      goToIdentity();
+      identityLogin();
       return;
     }
-    installGuards();
+
+    installActions();
     try {
+      const savedWalletToken = sessionStorage.getItem(WALLET_KEY) || "";
+      if (savedWalletToken.length >= 30) {
+        walletToken = savedWalletToken;
+        try {
+          await api("validate_session", { wallet_token: walletToken });
+          await fetchWalletData();
+          showApp();
+          return;
+        } catch {
+          sessionStorage.removeItem(WALLET_KEY);
+          walletToken = "";
+        }
+      }
       await loadProfile();
+      if ($("#mk")) $("#mk").onclick = createPassword;
+      if ($("#go")) $("#go").onclick = loginWallet;
     } catch (error) {
       if (error.status === 401 || error.message === "aqx_identity_session_invalid") {
         sessionStorage.removeItem(SERVICE_KEY);
-        goToIdentity();
+        identityLogin();
         return;
       }
       showScreen("login");
-      message("#e2", explain(error));
+      setError("#e2", error);
     }
-    if ($("#mk")) $("#mk").onclick = createWalletPassword;
-    if ($("#go")) $("#go").onclick = loginWallet;
   }
 
   start().catch((error) => {
     showScreen("login");
-    message("#e2", explain(error));
+    setError("#e2", error);
   });
 })();
