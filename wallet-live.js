@@ -265,18 +265,71 @@ window.AQX_WALLET_LIVE = true;
   }
 
   function makeModal(title, bodyText) {
+    if (!document.getElementById("aqx-vault-modal-style")) {
+      const style = document.createElement("style");
+      style.id = "aqx-vault-modal-style";
+      style.textContent = `
+        .mv.aqx-vault-modal{background:rgba(5,12,36,.76);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:20px;z-index:500;animation:aqxVaultFade .22s ease}
+        .mb.aqx-vault-panel{position:relative;isolation:isolate;overflow:auto;text-align:right;direction:rtl;width:min(100%,480px);max-height:min(88dvh,760px);padding:30px 26px 24px;border:1px solid rgba(211,177,93,.65);border-radius:26px;background:radial-gradient(ellipse at 100% 0,rgba(211,177,93,.13),transparent 42%),linear-gradient(155deg,#101e49 0%,#091638 58%,#101b3d 100%);box-shadow:0 34px 100px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.12);color:#f7f2e5;animation:aqxVaultRise .3s cubic-bezier(.2,.8,.2,1)}
+        .aqx-vault-panel:before{content:"";position:absolute;z-index:-1;inset:8px;border:1px solid rgba(211,177,93,.18);border-radius:19px;pointer-events:none}
+        .aqx-vault-head{display:flex;align-items:center;gap:13px;margin:0 0 20px;padding:0 0 17px;border-bottom:1px solid rgba(211,177,93,.22)}
+        .aqx-vault-mark{flex:0 0 46px;width:46px;height:46px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#f0d58c,#b98732);color:#101b3d;font:900 17px Arial;box-shadow:0 8px 24px rgba(194,151,58,.22)}
+        .aqx-vault-heading{min-width:0;flex:1}
+        .aqx-vault-kicker{display:block;margin-bottom:3px;color:#d6b96e;font:700 10px/1.5 Arial,sans-serif;letter-spacing:2px;text-transform:uppercase}
+        .aqx-vault-panel h2{margin:0;color:#fff8e8;font-size:19px;font-weight:900;line-height:1.5}
+        .aqx-vault-panel p.s{margin:0 0 20px;color:#c4cce0;font-size:13px;line-height:2}
+        .aqx-vault-panel .fm{display:grid;gap:8px;margin:16px 0}
+        .aqx-vault-panel label{display:block;margin-top:8px;color:#e4d5ae;font-size:12px;font-weight:800}
+        .aqx-vault-panel input,.aqx-vault-panel textarea,.aqx-vault-panel select{width:100%;min-height:48px;padding:12px 14px;border:1px solid rgba(211,177,93,.3);border-radius:13px;background:rgba(255,255,255,.07);color:#fff;outline:none;font:600 14px Cairo,Tahoma,sans-serif}
+        .aqx-vault-panel input::placeholder,.aqx-vault-panel textarea::placeholder{color:#9ca8c4}
+        .aqx-vault-panel input:focus,.aqx-vault-panel textarea:focus,.aqx-vault-panel select:focus{border-color:#d8b96c;box-shadow:0 0 0 3px rgba(216,185,108,.13)}
+        .aqx-vault-panel .btn{width:100%;min-height:48px;margin-top:10px;border:1px solid rgba(255,231,175,.35);border-radius:13px;background:linear-gradient(115deg,#d7b66b,#a77b2d);box-shadow:0 10px 25px rgba(0,0,0,.22);color:#101b3d;font-size:14px;font-weight:900}
+        .aqx-vault-panel .btn.gl{background:rgba(255,255,255,.06);border:1px solid rgba(211,177,93,.32);box-shadow:none;color:#e9d7a7}
+        .aqx-vault-panel .btn:disabled{opacity:.45}
+        .aqx-vault-panel .err{margin:10px 0;color:#ff9ca9;font-size:12px;line-height:1.8}
+        .aqx-vault-panel table{width:100%;border-collapse:collapse;color:#f7f2e5;font-size:12px}
+        .aqx-vault-panel td,.aqx-vault-panel th{padding:11px 7px;border-bottom:1px solid rgba(255,255,255,.1);text-align:right}
+        .aqx-vault-panel ul.fl{padding:0 20px 0 0;color:#d3d9e8;line-height:2.2;font-size:13px}
+        .aqx-vault-close{position:absolute;top:17px;left:17px;width:32px;height:32px;border:1px solid rgba(211,177,93,.3);border-radius:50%;background:rgba(255,255,255,.06);color:#e8d5a2;font-size:19px;line-height:1}
+        @keyframes aqxVaultFade{from{opacity:0}to{opacity:1}}
+        @keyframes aqxVaultRise{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+        @media(max-width:520px){.mb.aqx-vault-panel{padding:25px 19px 19px;border-radius:22px}.aqx-vault-panel h2{font-size:17px}}
+      `;
+      document.head.append(style);
+    }
     const root = $("#mroot") || document.body;
     const overlay = document.createElement("div");
-    overlay.className = "mv";
-    const panel = document.createElement("div");
-    panel.className = "mb";
+    overlay.className = "mv aqx-vault-modal";
+    overlay.setAttribute("role", "presentation");
+    const panel = document.createElement("section");
+    panel.className = "mb aqx-vault-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", title);
+    const close = document.createElement("button");
+    close.className = "aqx-vault-close";
+    close.type = "button";
+    close.setAttribute("aria-label", "إغلاق");
+    close.textContent = "×";
+    close.dataset.x = "";
+    const head = document.createElement("header");
+    head.className = "aqx-vault-head";
+    const mark = document.createElement("div");
+    mark.className = "aqx-vault-mark";
+    mark.textContent = "AQX";
+    const headingWrap = document.createElement("div");
+    headingWrap.className = "aqx-vault-heading";
+    const kicker = document.createElement("small");
+    kicker.className = "aqx-vault-kicker";
+    kicker.textContent = "AURUM VAULT";
     const heading = document.createElement("h2");
     heading.textContent = title;
-    panel.append(heading);
+    headingWrap.append(kicker, heading);
+    head.append(mark, headingWrap);
+    panel.append(close, head);
     if (bodyText) {
       const paragraph = document.createElement("p");
       paragraph.className = "s";
-      paragraph.style.margin = "12px 0";
       paragraph.textContent = bodyText;
       panel.append(paragraph);
     }
@@ -285,6 +338,13 @@ window.AQX_WALLET_LIVE = true;
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay || event.target.closest("[data-x]")) overlay.remove();
     });
+    const esc = (event) => {
+      if (event.key === "Escape" && overlay.isConnected) {
+        overlay.remove();
+        document.removeEventListener("keydown", esc);
+      }
+    };
+    document.addEventListener("keydown", esc);
     return { overlay, panel };
   }
 
