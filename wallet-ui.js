@@ -50,15 +50,119 @@ if(main){
  readiness.style.cssText="margin:0 0 16px;padding:12px 16px;border:1px solid #b78b43;border-radius:12px;background:#3a2c1722;color:inherit;line-height:1.8";
  readiness.textContent="حالة المحرك المالي: الرصيد وسجل المعاملات بالدولار الأمريكي متصلان بقاعدة AQX. عمليات الإيداع والسحب النقدي غير مفعّلة حتى اكتمال تهيئة مزودي الدفع.";
  main.prepend(readiness);
- if(["add-funds","send","withdraw","exchange","beneficiaries","payment-methods","statements","limits","profile","support"].includes(page)){
+ if(["add-funds","send","exchange","beneficiaries","statements","limits","profile","support"].includes(page)){
   main.querySelectorAll("button.primary").forEach(button=>{
    button.disabled=true;
-   button.textContent="غير متاح حتى تهيئة حساب USD ومزودي الدفع";
+   button.textContent="غير متاح حاليًا";
    button.style.opacity=".55";
    button.style.cursor="not-allowed";
   });
  }
 }
+
+async function aqxWalletService(action, extra={}){
+ const token=sessionStorage.getItem("aqx_wallet_access_token")||"";
+ const jwt=aqxWalletIdentityJwt();
+ const aqxSession=sessionStorage.getItem("aqx_session_token")||"";
+ const response=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-wallet-service",{
+  method:"POST",
+  headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+jwt,"Content-Type":"application/json","x-aqx-session":aqxSession},
+  body:JSON.stringify({action,wallet_token:token,...extra}),
+  cache:"no-store"
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok!==true)throw new Error(result.error||"wallet_service_unavailable");
+ return result.data??result;
+}
+function aqxWalletNode(tag,cls,text){
+ const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
+}
+function aqxWalletField(parent,labelText,type,placeholder){
+ const wrap=aqxWalletNode("div","field");wrap.append(aqxWalletNode("label","",labelText));
+ const input=aqxWalletNode("input");input.type=type;input.placeholder=placeholder||"";
+ if(type==="number"){input.min="0.01";input.step="0.01";}
+ wrap.append(input);parent.append(wrap);return input;
+}
+async function renderWalletPaymentMethods(){
+ main.replaceChildren();
+ const panel=aqxWalletNode("section","formcard");
+ panel.append(aqxWalletNode("h3","","وسيلة السحب المحفوظة"));
+ panel.append(aqxWalletNode("p","muted","أدخل رقم Vodafone Cash الخاص بك. يُحفظ الرقم مشفرًا، ولا يظهر كاملًا بعد الحفظ."));
+ const phone=aqxWalletField(panel,"رقم Vodafone Cash","tel","01xxxxxxxxx");
+ const save=aqxWalletNode("button","primary","حفظ رقم السحب");save.type="button";panel.append(save);
+ const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);
+ const list=aqxWalletNode("div","tx-list");panel.append(list);main.append(panel);
+ async function refresh(){
+  const data=await aqxWalletService("withdrawal_destination_list");
+  list.replaceChildren();
+  const rows=Array.isArray(data)?data:[];
+  if(!rows.length){list.append(aqxWalletNode("p","muted","لا توجد وسيلة سحب محفوظة."));return rows;}
+  rows.forEach(row=>{
+   const line=aqxWalletNode("div","securityline");
+   line.append(aqxWalletNode("b","",row.destination_type==="vodafone_cash"?"Vodafone Cash":row.destination_type));
+   line.append(aqxWalletNode("small","",(row.masked_destination||"")+" · "+(row.verification_status==="verified"?"تم التحقق":row.verification_status==="pending_verification"?"بانتظار التحقق":"غير متاح")));
+   list.append(line);
+  });
+  return rows;
+ }
+ save.addEventListener("click",async()=>{
+  const value=phone.value.trim();
+  if(!/^01[0125][0-9]{8}$/.test(value)){status.textContent="أدخل رقم Vodafone Cash مصريًا صحيحًا.";return;}
+  save.disabled=true;status.textContent="جارٍ حفظ الرقم بشكل مشفر…";
+  try{
+   const result=await aqxWalletService("withdrawal_destination_save",{destination_type:"vodafone_cash",destination_value:value});
+   phone.value="";status.textContent="تم حفظ الرقم. حالة الوسيلة: بانتظار التحقق قبل إتاحة السحب.";
+   await refresh();
+  }catch(error){status.textContent="تعذر حفظ الرقم: "+error.message;}
+  finally{save.disabled=false;}
+ });
+ try{await refresh();}catch(error){status.textContent="تعذر تحميل وسائل السحب: "+error.message;}
+}
+async function renderWalletWithdraw(){
+ main.replaceChildren();
+ const panel=aqxWalletNode("section","formcard");
+ panel.append(aqxWalletNode("h3","","طلب سحب عبر Vodafone Cash"));
+ panel.append(aqxWalletNode("p","muted","يُسجل طلب السحب بالدولار الأمريكي، ويُحسب المقابل بالجنيه المصري وفق سعر الصرف النشط. تتم مراجعة التحويل يدويًا."));
+ const amount=aqxWalletField(panel,"مبلغ السحب (USD)","number","0.00");
+ const quote=aqxWalletNode("p","muted","");panel.append(quote);
+ const submit=aqxWalletNode("button","primary","إرسال طلب السحب");submit.type="button";panel.append(submit);
+ const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);
+ const destination=aqxWalletNode("div","securityline");panel.append(destination);
+ const history=aqxWalletNode("section","formcard");history.append(aqxWalletNode("h3","","طلبات السحب السابقة"));main.append(panel,history);
+ let verified=false;
+ try{
+  const rows=await aqxWalletService("withdrawal_destination_list");
+  const list=Array.isArray(rows)?rows:[];
+  const target=list.find(x=>x.destination_type==="vodafone_cash"&&x.verification_status==="verified");
+  verified=!!target;
+  destination.textContent=target?"وسيلة السحب المعتمدة: "+target.masked_destination:"لا توجد وسيلة Vodafone Cash مؤكدة. احفظ رقمك من صفحة وسائل الدفع وانتظر التحقق.";
+  submit.disabled=!verified;
+  submit.style.opacity=verified?"1":".55";
+  const requests=await aqxWalletService("withdrawal_history");
+  const records=Array.isArray(requests)?requests:[];
+  if(!records.length)history.append(aqxWalletNode("p","muted","لا توجد طلبات سحب سابقة."));
+  records.forEach(r=>{
+   const line=aqxWalletNode("div","securityline");
+   line.append(aqxWalletNode("b","",r.request_no||"طلب سحب"));
+   line.append(aqxWalletNode("small","",Number(r.amount_usd).toFixed(2)+" USD · "+Number(r.amount_egp).toFixed(2)+" EGP · "+r.status+" · "+new Date(r.created_at).toLocaleString(lang)));
+   history.append(line);
+  });
+ }catch(error){status.textContent="تعذر تحميل بيانات السحب: "+error.message;submit.disabled=true;}
+ submit.addEventListener("click",async()=>{
+  const value=Number(amount.value);
+  if(!verified){status.textContent="يجب التحقق من وسيلة السحب أولًا.";return;}
+  if(!Number.isFinite(value)||value<=0){status.textContent="أدخل مبلغًا صحيحًا أكبر من صفر.";return;}
+  submit.disabled=true;status.textContent="جارٍ تسجيل طلب السحب وحجز المبلغ…";
+  try{
+   const result=await aqxWalletService("vodafone_withdrawal_request",{amount_usd:value,idempotency_key:crypto.randomUUID()});
+   status.textContent="تم تسجيل طلبك "+result.request_no+" بمبلغ "+Number(result.amount_usd).toFixed(2)+" USD (ما يعادل "+Number(result.amount_egp).toFixed(2)+" EGP).";
+   amount.value="";
+   setTimeout(()=>location.reload(),800);
+  }catch(error){status.textContent="تعذر تسجيل طلب السحب: "+error.message;submit.disabled=false;}
+ });
+}
+if(page==="payment-methods")await renderWalletPaymentMethods();
+if(page==="withdraw")await renderWalletWithdraw();
 const centralAccounts=(Array.isArray(walletSummary.accounts)?walletSummary.accounts:[]).filter(a=>a.scope==="central"&&a.status==="active");
 const walletAccount=centralAccounts.find(a=>a.currency==="USD")||null;
 const walletBalance=walletAccount?Number(walletAccount.balance||0):0;
