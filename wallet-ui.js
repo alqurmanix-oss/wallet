@@ -48,9 +48,9 @@ if(main){
  const readiness=document.createElement("div");
  readiness.className="panel wallet-engine-status";
  readiness.style.cssText="margin:0 0 16px;padding:12px 16px;border:1px solid #b78b43;border-radius:12px;background:#3a2c1722;color:inherit;line-height:1.8";
- readiness.textContent="حالة المحرك المالي: الرصيد وسجل المعاملات بالدولار الأمريكي متصلان بقاعدة AQX. عمليات الإيداع والسحب النقدي غير مفعّلة حتى اكتمال تهيئة مزودي الدفع.";
+ readiness.textContent="حالة المحرك المالي: رصيد USD ودفتر الأستاذ متصلان بقاعدة AQX. التحويلات داخل AQX متاحة؛ سحب Vodafone Cash يتطلب توثيق وسيلة السحب ومراجعة يدوية؛ الإيداع الخارجي غير مفعّل.";
  main.prepend(readiness);
- if(["add-funds","send","exchange","beneficiaries","statements","limits","profile","support"].includes(page)){
+ if(["add-funds","exchange","beneficiaries","statements","limits","profile","support"].includes(page)){
   main.querySelectorAll("button.primary").forEach(button=>{
    button.disabled=true;
    button.textContent="غير متاح حاليًا";
@@ -161,6 +161,32 @@ async function renderWalletWithdraw(){
   }catch(error){status.textContent="تعذر تسجيل طلب السحب: "+error.message;submit.disabled=false;}
  });
 }
+async function renderWalletSend(){
+ main.replaceChildren();
+ const panel=aqxWalletNode("section","formcard");
+ panel.append(aqxWalletNode("h3","","تحويل داخلي بين محافظ AQX"));
+ panel.append(aqxWalletNode("p","muted","التحويل بالدولار الأمريكي فقط. تأكد من رقم محفظة المستلم قبل التأكيد."));
+ const recipient=aqxWalletField(panel,"رقم محفظة المستلم","text","AQW-XXXXXXXXXXXXXXXX");
+ const amount=aqxWalletField(panel,"المبلغ (USD)","number","0.00");
+ const note=aqxWalletField(panel,"ملاحظة اختيارية","text","ملاحظة التحويل");
+ const submit=aqxWalletNode("button","primary","مراجعة التحويل");submit.type="button";panel.append(submit);
+ const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);
+ main.append(panel);
+ submit.addEventListener("click",async()=>{
+  const wallet=recipient.value.trim().toUpperCase(),value=Number(amount.value),memo=note.value.trim();
+  if(!/^AQW-[A-Z0-9]{16}$/.test(wallet)){status.textContent="رقم المحفظة غير صحيح.";return;}
+  if(!Number.isFinite(value)||value<=0){status.textContent="أدخل مبلغًا صحيحًا أكبر من صفر.";return;}
+  if(!window.confirm("تأكيد تحويل "+value.toFixed(2)+" USD إلى المحفظة "+wallet+"؟"))return;
+  submit.disabled=true;status.textContent="جارٍ تنفيذ التحويل…";
+  try{
+   const result=await aqxWalletService("transfer",{recipient_wallet_number:wallet,amount:value,currency_code:"USD",idempotency_key:crypto.randomUUID(),note:memo});
+   status.textContent="تم التحويل بنجاح. رقم العملية: "+(result.sender_transaction_id||"تم التسجيل");
+   recipient.value="";amount.value="";note.value="";
+   setTimeout(()=>location.reload(),900);
+  }catch(error){status.textContent=error.message==="insufficient_wallet_balance"?"الرصيد غير كافٍ.":"تعذر تنفيذ التحويل: "+error.message;submit.disabled=false;}
+ });
+}
+if(page==="send")await renderWalletSend();
 if(page==="payment-methods")await renderWalletPaymentMethods();
 if(page==="withdraw")await renderWalletWithdraw();
 const centralAccounts=(Array.isArray(walletSummary.accounts)?walletSummary.accounts:[]).filter(a=>a.scope==="central"&&a.status==="active");
