@@ -2,7 +2,8 @@
 window.AQX_WALLET_LIVE = true;
 
 (() => {
-  const API = "https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-wallet-service";
+  const API = "https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway";
+  const WALLET_KEY = "sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM";
   const DASHBOARD = "https://id.alqurmanix.com/dashboard-aqx.html";
   const SERVICE_KEY = "aqx_wallet_service_session";
   const $ = (selector) => document.querySelector(selector);
@@ -53,7 +54,7 @@ window.AQX_WALLET_LIVE = true;
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "apikey": "sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_",
+        "apikey": WALLET_KEY,
         "x-aqx-service-session": serviceToken
       },
       body: JSON.stringify({ action, ...extra }),
@@ -346,7 +347,7 @@ window.AQX_WALLET_LIVE = true;
     showScreen("app");
     renderWallet();
     clearTimeout(expiryTimer);
-    expiryTimer = setTimeout(() => closeWalletSession(), 14 * 60 * 1000);
+    expiryTimer = setTimeout(() => closeWalletSession(), 10 * 60 * 1000);
   }
 
   function makeModal(title, bodyText) {
