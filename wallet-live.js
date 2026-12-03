@@ -82,6 +82,7 @@ window.AQX_WALLET_LIVE = true;
       wallet_password_already_set: "تم إنشاء كلمة مرور المحفظة من قبل.",
       wallet_password_not_set: "لم يتم إنشاء كلمة مرور المحفظة بعد.",
       invalid_password: "كلمة مرور المحفظة غير صحيحة.",
+      temporarily_locked: "تم إيقاف محاولات الدخول مؤقتًا بعد تكرار كلمات مرور غير صحيحة. حاول بعد 15 دقيقة.",
       wallet_session_expired: "انتهت جلسة المحفظة بعد 10 دقائق من عدم النشاط. سجّل الدخول مجددًا.",
       wallet_session_creation_failed: "تعذر إنشاء جلسة المحفظة الآمنة. حاول مرة أخرى.",
       password_policy_or_confirmation_failed: "كلمة المرور يجب أن تكون 12 حرفًا على الأقل، وتحتوي على حرف كبير وصغير ورقم ورمز، مع تطابق التأكيد.",
