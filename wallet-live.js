@@ -88,9 +88,14 @@ window.AQX_WALLET_LIVE = true;
       password_policy_or_confirmation_failed: "كلمة المرور يجب أن تكون 12 حرفًا على الأقل، وتحتوي على حرف كبير وصغير ورقم ورمز، مع تطابق التأكيد.",
       bot_check_failed: "إجابة اختبار الحماية غير صحيحة أو انتهت صلاحيته.",
       insufficient_wallet_balance: "الرصيد غير كافٍ لإتمام التحويل.",
-      invalid_recipient_wallet: "رقم محفظة المستلم غير صحيح. الصيغة المطلوبة AQW- متبوعة بـ16 حرفًا أو رقمًا.",
+      invalid_recipient_wallet: "رقم محفظة المستلم غير صحيح. الصيغة المطلوبة AQXW- متبوعة بـ16 حرفًا أو رقمًا.",
       recipient_wallet_unavailable: "محفظة المستلم غير متاحة.",
-      self_transfer_not_allowed: "لا يمكن التحويل إلى محفظتك نفسها."
+      self_transfer_not_allowed: "لا يمكن التحويل إلى محفظتك نفسها.",
+      wallet_unavailable: "محفظتك غير مفعّلة أو غير متاحة للتحويل.",
+      invalid_transfer_amount: "المبلغ يجب أن يكون بالدولار وبحد أقصى منزلتين عشريتين.",
+      idempotency_conflict: "رقم العملية مستخدم مسبقًا بمبلغ مختلف. لم يتم تكرار التحويل.",
+      transfer_requires_manual_review: "العملية السابقة تحتاج مراجعة آمنة. لا تعاود إرسالها الآن.",
+      invalid_idempotency_key: "تعذر تأكيد رقم العملية. أعد المحاولة."
     };
     return map[error.message] || "تعذر إتمام العملية حاليًا. حاول مرة أخرى من لوحة التحكم.";
   }
