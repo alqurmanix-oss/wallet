@@ -8,6 +8,7 @@ window.AQX_WALLET_LIVE = true;
   const SERVICE_KEY = "aqx_wallet_service_session";
   const $ = (selector) => document.querySelector(selector);
   let serviceToken = "";
+  let walletToken = sessionStorage.getItem("aqx_wallet_session_token") || "";
   let challenge = null;
   let walletProfile = null;
   let walletSummary = null;
@@ -40,6 +41,8 @@ window.AQX_WALLET_LIVE = true;
 
   function goDashboard() {
     sessionStorage.removeItem(SERVICE_KEY);
+    sessionStorage.removeItem("aqx_wallet_session_token");
+    walletToken = "";
     window.location.replace(DASHBOARD);
   }
 
@@ -55,7 +58,8 @@ window.AQX_WALLET_LIVE = true;
       headers: {
         "Content-Type": "application/json",
         "apikey": WALLET_KEY,
-        "x-aqx-service-session": serviceToken
+        "x-aqx-service-session": serviceToken,
+        ...(walletToken ? { "x-aqx-wallet-session": walletToken } : {})
       },
       body: JSON.stringify({ action, ...extra }),
       cache: "no-store",
@@ -76,6 +80,10 @@ window.AQX_WALLET_LIVE = true;
       wallet_not_found: "لم يتم العثور على المحفظة المرتبطة بحسابك. تواصل مع دعم AQX.",
       wallet_unavailable: "المحفظة غير متاحة حاليًا.",
       wallet_password_already_set: "تم إنشاء كلمة مرور المحفظة من قبل.",
+      wallet_password_not_set: "لم يتم إنشاء كلمة مرور المحفظة بعد.",
+      invalid_password: "كلمة مرور المحفظة غير صحيحة.",
+      wallet_session_expired: "انتهت جلسة المحفظة بعد 10 دقائق من عدم النشاط. سجّل الدخول مجددًا.",
+      wallet_session_creation_failed: "تعذر إنشاء جلسة المحفظة الآمنة. حاول مرة أخرى.",
       password_policy_or_confirmation_failed: "كلمة المرور يجب أن تكون 12 حرفًا على الأقل، وتحتوي على حرف كبير وصغير ورقم ورمز، مع تطابق التأكيد.",
       bot_check_failed: "إجابة اختبار الحماية غير صحيحة أو انتهت صلاحيته.",
       insufficient_wallet_balance: "الرصيد غير كافٍ لإتمام التحويل.",
@@ -86,10 +94,11 @@ window.AQX_WALLET_LIVE = true;
     return map[error.message] || "تعذر إتمام العملية حاليًا. حاول مرة أخرى من لوحة التحكم.";
   }
 
-  async function requestChallenge() {
+  async function requestChallenge(targetSelector = "#create [data-bot]") {
     const data = await api("challenge");
     challenge = { token: data.token, issued: Date.now() };
-    const host = $("#create [data-bot]");
+    const host = $(targetSelector);
+    const isLogin = targetSelector.startsWith("#login");
     if (!host) throw new Error("challenge_view_missing");
     host.classList.remove("ok");
     host.replaceChildren();
@@ -102,17 +111,23 @@ window.AQX_WALLET_LIVE = true;
     input.autocomplete = "off";
     input.setAttribute("aria-label", "إجابة اختبار الحماية");
     host.append(label, input);
-    const button = $("#mk");
+    const button = isLogin ? $("#go") : $("#mk");
     if (button) button.disabled = true;
 
     const update = () => {
       const ready = input.value.trim().length > 0 && Date.now() - challenge.issued >= 1200;
       host.classList.toggle("ok", ready);
-      updateCreateButton();
+      if (isLogin) updateLoginButton();
+      else updateCreateButton();
     };
     input.addEventListener("input", update);
-    ["p1", "p2"].forEach((id) => $("#" + id)?.addEventListener("input", updateCreateButton));
-    updateCreateButton();
+    if (isLogin) {
+      $("#lp")?.addEventListener("input", updateLoginButton);
+      updateLoginButton();
+    } else {
+      ["p1", "p2"].forEach((id) => $("#" + id)?.addEventListener("input", updateCreateButton));
+      updateCreateButton();
+    }
     window.setTimeout(update, 1250);
   }
 
@@ -127,13 +142,22 @@ window.AQX_WALLET_LIVE = true;
       /[A-Z]/.test(password) &&
       /[0-9]/.test(password) &&
       /[^A-Za-z0-9]/.test(password) &&
-      !/\\s/.test(password);
+      !/\s/.test(password);
     const challengeReady = Boolean(challenge && answer && Date.now() - challenge.issued >= 1200);
     if (button) button.disabled = !(strong && password === confirm && challengeReady);
   }
 
-  function readChallenge() {
-    const host = $("#create [data-bot]");
+  function updateLoginButton() {
+    const button = $("#go");
+    const host = $("#login [data-bot]");
+    const answer = host?.querySelector("input")?.value.trim() || "";
+    const password = $("#lp")?.value || "";
+    const challengeReady = Boolean(challenge && answer && Date.now() - challenge.issued >= 1200);
+    if (button) button.disabled = !(password.length >= 12 && challengeReady);
+  }
+
+  function readChallenge(targetSelector = "#create [data-bot]") {
+    const host = $(targetSelector);
     const input = host?.querySelector("input");
     if (!challenge || !input || !input.value.trim() ||
         Date.now() - challenge.issued < 1200) throw new Error("bot_check_failed");
@@ -149,18 +173,18 @@ window.AQX_WALLET_LIVE = true;
       return;
     }
     if (data.password_set) {
-      await fetchWalletData();
-      showApp();
+      showScreen("login");
+      await requestChallenge("#login [data-bot]");
       return;
     }
     showScreen("create");
-    await requestChallenge();
+    await requestChallenge("#create [data-bot]");
   }
 
   async function createPassword() {
     const button = $("#mk");
     try {
-      const proof = readChallenge();
+      const proof = readChallenge("#create [data-bot]");
       const password = $("#p1")?.value || "";
       const confirm = $("#p2")?.value || "";
       if (password.length < 12 || password !== confirm) throw new Error("password_policy_or_confirmation_failed");
@@ -171,7 +195,11 @@ window.AQX_WALLET_LIVE = true;
         confirm_password: confirm,
         honeypot: $("#hp1")?.value || ""
       });
-      if (result.password_created !== true) throw new Error("password_creation_failed");
+      if (result.password_created !== true || typeof result.wallet_session_token !== "string") {
+        throw new Error("password_creation_failed");
+      }
+      walletToken = result.wallet_session_token;
+      sessionStorage.setItem("aqx_wallet_session_token", walletToken);
       if ($("#p1")) $("#p1").value = "";
       if ($("#p2")) $("#p2").value = "";
       await fetchWalletData();
@@ -179,7 +207,33 @@ window.AQX_WALLET_LIVE = true;
     } catch (error) {
       showMessage("#e1", explain(error));
       if (button) button.disabled = false;
-      try { await requestChallenge(); } catch {}
+      try { await requestChallenge("#create [data-bot]"); } catch {}
+    }
+  }
+
+  async function loginWallet() {
+    const button = $("#go");
+    try {
+      const proof = readChallenge("#login [data-bot]");
+      const password = $("#lp")?.value || "";
+      if (password.length < 12) throw new Error("invalid_password");
+      if (button) button.disabled = true;
+      const result = await api("login", {
+        ...proof,
+        password,
+        honeypot: $("#hp2")?.value || ""
+      });
+      if (typeof result.wallet_session_token !== "string") throw new Error("wallet_session_creation_failed");
+      walletToken = result.wallet_session_token;
+      sessionStorage.setItem("aqx_wallet_session_token", walletToken);
+      if ($("#lp")) $("#lp").value = "";
+      await fetchWalletData();
+      showApp();
+    } catch (error) {
+      showMessage("#e2", explain(error));
+      if ($("#lp")) $("#lp").value = "";
+      if (button) button.disabled = false;
+      try { await requestChallenge("#login [data-bot]"); } catch {}
     }
   }
 
@@ -619,6 +673,7 @@ window.AQX_WALLET_LIVE = true;
     try {
       await loadProfile();
       if ($("#mk")) $("#mk").onclick = createPassword;
+      if ($("#go")) $("#go").onclick = loginWallet;
     } catch (error) {
       if (error.status === 401 || error.message === "aqx_identity_session_invalid") {
         goDashboard();
