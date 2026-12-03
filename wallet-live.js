@@ -514,7 +514,7 @@ window.AQX_WALLET_LIVE = true;
       form.append(label, input);
       return input;
     };
-    field("رقم محفظة المستلم", "aqx-recipient", "text", "AQW-XXXXXXXXXXXXXXXX");
+    field("رقم محفظة المستلم", "aqx-recipient", "text", "AQXW-XXXXXXXXXXXXXXXX");
     field("المبلغ بالدولار", "aqx-amount", "number", "0.00");
     const note = field("ملاحظة اختيارية", "aqx-note", "text", "ملاحظة التحويل");
     note.maxLength = 240;
@@ -532,8 +532,8 @@ window.AQX_WALLET_LIVE = true;
     confirm.addEventListener("click", async () => {
       const recipient = $("#aqx-recipient").value.trim().toUpperCase();
       const amount = Number($("#aqx-amount").value);
-      if (!/^AQW-[A-Z0-9]{16}$/.test(recipient)) {
-        error.textContent = "أدخل رقم محفظة صحيحًا بصيغة AQW- متبوعًا بـ16 حرفًا أو رقمًا.";
+      if (!/^AQXW-[A-Z0-9]{16}$/.test(recipient)) {
+        error.textContent = "أدخل رقم محفظة صحيحًا بصيغة AQXW- متبوعًا بـ16 حرفًا أو رقمًا.";
         return;
       }
       if (!Number.isFinite(amount) || amount <= 0) {
