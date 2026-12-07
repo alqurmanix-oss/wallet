@@ -8,147 +8,32 @@
 <meta name="theme-color" content="#f5f4ff">
 <title>إدارة سحوبات AQX Wallet</title>
 <style>
-:root{font-family:Tahoma,Arial,sans-serif;color:#20264a;background:#f5f6ff;--v:#6554e8;--a:#19bfa5;--gold:#c59a3d;--line:#e5e6f4;--muted:#68708d}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(800px 420px at 100% 0,#e8e3ff,transparent),radial-gradient(700px 380px at 0 0,#ddfff6,transparent),#f5f6ff}
-header{padding:22px max(18px,calc((100% - 1100px)/2));background:#fff;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{font-weight:900;font-size:21px;color:#26305c}.brand small{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:5px}
-main{max-width:1100px;margin:22px auto;padding:0 16px}.intro,.panel,.item{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 12px 30px #25265c0a;margin-bottom:16px}
-h1{font-size:22px;margin:0 0 8px}h2{font-size:18px;margin:0 0 14px}.muted{color:var(--muted);font-size:13px;line-height:1.8}
-#message{min-height:22px;color:#5546c8;font-weight:700;font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-.item{margin:0;padding:15px;background:#fcfcff}.item h3{font-size:16px;margin:0 0 9px}.kv{font-size:13px;line-height:1.9;color:#424b70;overflow-wrap:anywhere}.kv b{color:#20264a}
-input,textarea,button{font:inherit}input,textarea{width:100%;border:1px solid #dfe1f2;border-radius:10px;padding:10px;background:#fff;color:#20264a;margin:5px 0 9px}textarea{min-height:65px;resize:vertical}
-label{font-size:12px;font-weight:700;color:#555d7d}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-button{border:0;border-radius:10px;padding:10px 14px;background:linear-gradient(120deg,var(--v),#8a72ef);color:#fff;font-weight:700;cursor:pointer}
-button.secondary{background:#e9eaff;color:#4d43b0}button.good{background:#0b987e}button.danger{background:#b83d59}button:disabled{opacity:.45;cursor:not-allowed}
-.tag{display:inline-block;padding:4px 9px;border-radius:20px;background:#f0efff;color:#5143b7;font-size:11px;margin:4px 0}
-.empty{padding:18px;border:1px dashed #d8d9ea;border-radius:12px;color:var(--muted);font-size:13px}
-.form{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
-@media(max-width:560px){header{align-items:flex-start}main{margin-top:12px}.intro,.panel{padding:14px}}
+:root{font-family:Tahoma,Arial,sans-serif;color:#20264a;background:#f5f6ff;--v:#6554e8;--line:#e5e6f4;--muted:#68708d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(800px 420px at 100% 0,#e8e3ff,transparent),radial-gradient(700px 380px at 0 0,#ddfff6,transparent),#f5f6ff}
+header{padding:20px max(18px,calc((100% - 900px)/2));background:#fff;border-bottom:1px solid var(--line);font-weight:900;color:#26305c}
+main{max-width:900px;margin:32px auto;padding:0 16px}.panel{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 12px 30px #25265c0a}
+h1{font-size:23px;margin:0 0 12px}.muted{color:var(--muted);font-size:14px;line-height:2}
+.status{display:flex;align-items:center;gap:10px;padding:14px;border-radius:14px;background:#fff5e8;color:#8a5710;font-weight:800;margin:18px 0}
+.dot{width:10px;height:10px;border-radius:50%;background:#d99b36;flex:none}
+ul{padding-right:20px;line-height:2.1;color:#424b70;font-size:14px}
+a{display:inline-block;margin-top:14px;color:#5143b7;font-weight:800;text-decoration:none}
 </style>
 </head>
 <body>
-<header><div class="brand">AQX · الإدارة المالية<small>مراجعة وسائل السحب وطلبات Vodafone Cash</small></div><button class="secondary" id="refresh">تحديث البيانات</button></header>
+<header>AQX · الإدارة المالية</header>
 <main>
-<section class="intro"><h1>مركز مراجعة السحوبات</h1><p class="muted">هذه الصفحة مرتبطة بجلسة AQX المركزية. صلاحية كل إجراء تُفحص في المحرك وقاعدة البيانات؛ لا يكفي فتح الصفحة للوصول إلى بيانات الإدارة.</p><div id="message" role="status">جارٍ التحقق من جلسة الإدارة…</div></section>
-<section class="panel"><h2>وسائل سحب تنتظر التحقق</h2><div id="destinations" class="grid"><div class="empty">جارٍ التحميل…</div></div></section>
-<section class="panel"><h2>طلبات السحب المفتوحة</h2><div id="requests" class="grid"><div class="empty">جارٍ التحميل…</div></div></section>
+<section class="panel" aria-labelledby="title">
+<h1 id="title">مركز مراجعة السحوبات</h1>
+<p class="muted">تم إيقاف عمليات الإدارة مؤقتًا أثناء توحيدها مع محرك المحفظة الجديد.</p>
+<div class="status" role="status"><span class="dot"></span> الإدارة المالية غير مفعّلة تشغيليًا</div>
+<p class="muted">لن يتم تحميل بيانات المستفيدين أو عرض وجهات السحب أو تنفيذ اعتماد أو رفض أو إثبات دفع من هذه الصفحة في وضعها الحالي.</p>
+<ul>
+<li>محرك الإدارة القديم متقاعد ولا يُستخدم.</li>
+<li>دوال السحب الحالية موجودة في المخطط الخاص، وتحتاج إلى بوابة خادم تتحقق من صلاحية مسؤول AQX قبل استدعائها.</li>
+<li>لن يُعتمد طلب أو يُصرف مبلغ قبل استكمال التحقق الإداري، وتشفير بيانات الوجهة، وإثبات التحويل، واختبارات الحجز والاسترداد.</li>
+</ul>
+<a href="https://id.alqurmanix.com/dashboard-aqx.html">العودة إلى لوحة AQX المركزية</a>
+</section>
 </main>
-<script>
-(() => {
-"use strict";
-const API="https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-wallet-service";
-const DASHBOARD="https://id.alqurmanix.com/dashboard-aqx.html";
-const ANON="sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_";
-const $=id=>document.getElementById(id);
-const jwt=()=>sessionStorage.getItem("aqx_identity_access_token")||"";
-const aqxSession=()=>sessionStorage.getItem("aqx_session_token")||"";
-const say=t=>{$("message").textContent=t};
-function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n}
-async function api(action,extra={}){
- const response=await fetch(API,{method:"POST",headers:{apikey:ANON,Authorization:"Bearer "+jwt(),"Content-Type":"application/json","x-aqx-session":aqxSession()},body:JSON.stringify({action,...extra}),cache:"no-store"});
- const data=await response.json().catch(()=>({}));
- if(!response.ok||data.ok!==true)throw new Error(data.error||"تعذر تنفيذ العملية");
- return data.data;
-}
-async function checkIdentity(){
- if(!jwt()||!aqxSession()){location.replace(DASHBOARD);return false}
- const r=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-identity/v1/session/check",{method:"POST",headers:{apikey:ANON,Authorization:"Bearer "+jwt(),"Content-Type":"application/json","x-aqx-session":aqxSession()},body:"{}",cache:"no-store"});
- const d=await r.json().catch(()=>({}));
- if(!r.ok||d.valid!==true){location.replace(DASHBOARD);return false}
- return true;
-}
-function date(v){const d=new Date(v);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ar-EG")}
-async function refresh(){
- $("destinations").replaceChildren(node("div","empty","جارٍ تحميل وسائل السحب…"));
- $("requests").replaceChildren(node("div","empty","جارٍ تحميل طلبات السحب…"));
- try{
-  const [destinations,requests]=await Promise.all([api("admin_destination_list"),api("admin_withdrawal_list")]);
-  renderDestinations(Array.isArray(destinations)?destinations:[]);
-  renderRequests(Array.isArray(requests)?requests:[]);
-  say("تم تحديث البيانات. صلاحيات الإدارة مؤكدة من الخادم.");
- }catch(e){$("destinations").replaceChildren(node("div","empty","تعذر عرض البيانات. تأكد من صلاحية الإدارة النشطة وجلسة AQX."));$("requests").replaceChildren(node("div","empty","لم يتم تحميل طلبات السحب."));say("فشل التحقق أو التحميل: "+e.message)}
-}
-function renderDestinations(rows){
- const host=$("destinations");host.replaceChildren();
- if(!rows.length){host.append(node("div","empty","لا توجد وسائل سحب جديدة تنتظر التحقق."));return}
- rows.forEach(r=>{
-  const card=node("article","item");card.append(node("h3", "", "Vodafone Cash · "+(r.masked_destination||"")));
-  card.append(node("div","kv","رقم الاستلام: "+(r.destination_value||"غير متاح")));
-  card.append(node("div","kv","معرّف المستخدم: "+r.user_id));
-  card.append(node("div","kv","تاريخ الإضافة: "+date(r.created_at)));
-  card.append(node("span","tag","بانتظار التحقق"));
-  const evidence=node("input");evidence.placeholder="مرجع إثبات التحقق (8 أحرف على الأقل)";
-  const verify=node("button","good","اعتماد وسيلة السحب");
-  verify.onclick=async()=>{
-   const ref=evidence.value.trim();if(ref.length<8){say("أدخل مرجع إثبات التحقق قبل الاعتماد.");return}
-   if(!confirm("تأكيد اعتماد رقم Vodafone Cash؟ لن يتم التفعيل دون مراجعة الإثبات."))return;
-   verify.disabled=true;
-   try{await api("admin_destination_verify",{destination_id:r.destination_id,verified:true,evidence_method:"manual_document_review",evidence_reference:ref});say("تم اعتماد وسيلة السحب.");await refresh()}
-   catch(e){say("تعذر اعتماد الوسيلة: "+e.message);verify.disabled=false}
-  };
-  card.append(node("label","","مرجع الإثبات"),evidence);const actions=node("div","actions");actions.append(verify);card.append(actions);host.append(card);
- });
-}
-function renderRequests(rows){
- const host=$("requests");host.replaceChildren();
- if(!rows.length){host.append(node("div","empty","لا توجد طلبات سحب مفتوحة حاليًا."));return}
- rows.forEach(r=>{
-  const card=node("article","item");
-  card.append(node("h3","","طلب "+(r.request_no||"—")));
-  card.append(node("span","tag",r.status||"غير محدد"));
-  card.append(node("div","kv","المستخدم: "+r.user_id));
-  card.append(node("div","kv","المبلغ: "+Number(r.amount_usd||0).toFixed(2)+" USD"));
-  card.append(node("div","kv","المقابل: "+Number(r.amount_egp||0).toFixed(2)+" EGP · سعر الصرف: "+Number(r.fx_rate||0)));
-  card.append(node("div","kv","رقم Vodafone Cash: "+(r.destination_phone||r.masked_destination||"—")));
-  card.append(node("div","kv","تاريخ الطلب: "+date(r.created_at)));
-  card.append(node("div","kv","الموعد المستهدف للمراجعة: "+date(r.review_deadline_at)));
-  if(r.provider_transaction_ref)card.append(node("div","kv","مرجع التحويل: "+r.provider_transaction_ref));
-  if(r.payment_sender_phone_masked)card.append(node("div","kv","رقم المرسل: "+r.payment_sender_phone_masked));
-  const actions=node("div","actions");
-  if(["submitted","processing"].includes(r.status)){
-   const processing=node("button","secondary","بدء المعالجة");
-   processing.onclick=async()=>{const note=prompt("ملاحظة إدارية (اختياري):")||"";processing.disabled=true;try{await api("admin_withdrawal_mark_processing",{request_id:r.request_id,note});say("تم تحديث حالة الطلب إلى قيد المعالجة.");await refresh()}catch(e){say(e.message);processing.disabled=false}};
-   actions.append(processing);
-  }
-  if(!["paid","rejected","complaint_open"].includes(r.status)){
-   const form=node("div","form");
-   const file=node("input");file.type="file";file.accept="application/pdf,image/jpeg,image/png";
-   const ref=node("input");ref.placeholder="مرجع عملية التحويل (إلزامي)";
-   const sender=node("input");sender.placeholder="رقم الهاتف الذي أرسل منه مبلغ السحب";
-   const note=node("textarea");note.placeholder="ملاحظة إدارية (اختياري)";
-   form.append(node("label","","إرفاق إثبات الدفع (PDF / JPG / PNG، حتى 5MB)"),file,node("label","","مرجع التحويل"),ref,node("label","","رقم هاتف المرسل"),sender,node("label","","ملاحظة"),note);
-   const upload=node("button","secondary","رفع الإثبات وتسجيله");
-   upload.onclick=async()=>{
-    const f=file.files&&file.files[0];if(!f){say("اختر ملف إثبات الدفع.");return}
-    if(f.size>5000000){say("الحد الأقصى لحجم الملف 5MB.");return}
-    if(!["application/pdf","image/jpeg","image/png"].includes(f.type)){say("نوع الملف غير مدعوم.");return}
-    if(ref.value.trim().length<4||sender.value.trim().length<10){say("أدخل مرجع التحويل ورقم هاتف المرسل بصورة صحيحة.");return}
-    upload.disabled=true;
-    try{
-     const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(f)});
-     await api("admin_withdrawal_upload_evidence",{request_id:r.request_id,file_name:f.name,content_type:f.type,file_base64:base64,provider_transaction_ref:ref.value.trim(),payment_sender_phone:sender.value.trim(),note:note.value.trim()});
-     say("تم حفظ الإثبات. الطلب الآن ينتظر تأكيد الدفع النهائي.");await refresh();
-    }catch(e){say("تعذر رفع الإثبات: "+e.message);upload.disabled=false}
-   };
-   form.append(upload);card.append(form);
-  }
-  if(r.status==="awaiting_admin_confirmation"){
-   const paid=node("button","good","تأكيد تنفيذ الدفع");
-   paid.onclick=async()=>{if(!confirm("تأكيد أن المبلغ وصل فعليًا إلى المستفيد؟ سيُغلق الطلب ويُسجل الدفع."))return;paid.disabled=true;try{await api("admin_withdrawal_confirm_paid",{request_id:r.request_id});say("تم تأكيد الدفع وإغلاق الطلب.");await refresh()}catch(e){say("تعذر تأكيد الدفع: "+e.message);paid.disabled=false}};
-   actions.append(paid);
-  }
-  if(!["paid","rejected","complaint_open"].includes(r.status)){
-   const reject=node("button","danger","رفض الطلب وإرجاع المبلغ");
-   reject.onclick=async()=>{const reason=prompt("سبب الرفض (إلزامي):");if(!reason||reason.trim().length<5){say("اكتب سببًا واضحًا للرفض.");return}if(!confirm("سيُرفض الطلب ويُحرر المبلغ المحجوز إلى رصيد المستخدم. متابعة؟"))return;reject.disabled=true;try{await api("admin_withdrawal_reject",{request_id:r.request_id,reason:reason.trim()});say("تم رفض الطلب وتحرير المبلغ إلى محفظة المستخدم.");await refresh()}catch(e){say("تعذر رفض الطلب: "+e.message);reject.disabled=false}};
-   actions.append(reject);
-  }
-  card.append(actions);host.append(card);
- });
-}
-$("refresh").addEventListener("click",()=>refresh());
-(async()=>{if(await checkIdentity())await refresh()})();
-})();
-</script>
-</body></html>
+</body>
+</html>
