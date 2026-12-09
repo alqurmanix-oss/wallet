@@ -869,14 +869,8 @@ window.AQX_WALLET_LIVE = true;
     }
 
     if (serviceToken.length < 40 && !identityJwt()) {
-      if (window.opener) {
-        await Promise.race([identityHandoffReady, new Promise(resolve => setTimeout(resolve, 8000))]);
-      }
-      if (!identityJwt()) {
-        showScreen("gate");
-        showMessage("#gP", "افتح المحفظة من لوحة AQX بعد تسجيل الدخول.");
-        return;
-      }
+      goDashboard();
+      return;
     }
 
     installActions();
@@ -885,12 +879,20 @@ window.AQX_WALLET_LIVE = true;
       if ($("#mk")) $("#mk").onclick = createPassword;
       if ($("#go")) $("#go").onclick = loginWallet;
     } catch (error) {
+      if (["aqx_identity_session_required", "aqx_identity_session_invalid", "INVALID_OR_EXPIRED_AQX_IDENTITY_SESSION", "INVALID_OR_EXPIRED_AQX_SERVICE_SESSION"].includes(error.message)) {
+        goDashboard();
+        return;
+      }
       showScreen("gate");
       showMessage("#gP", explain(error));
     }
   }
 
   start().catch((error) => {
+    if (["aqx_identity_session_required", "aqx_identity_session_invalid", "INVALID_OR_EXPIRED_AQX_IDENTITY_SESSION", "INVALID_OR_EXPIRED_AQX_SERVICE_SESSION"].includes(error.message)) {
+      goDashboard();
+      return;
+    }
     showScreen("gate");
     showMessage("#gP", explain(error));
   });
