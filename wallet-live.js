@@ -274,12 +274,11 @@ window.AQX_WALLET_LIVE = true;
     challenge = null; host.classList.remove("ok"); host.replaceChildren();
     const button = isLogin ? $("#go") : $("#mk");
     if (button) button.disabled = true;
-    const base = "https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-identity/v1/security/captcha/";
-    const headers = { "apikey": "sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_", "Content-Type": "application/json" };
-    const response = await fetch(base + "config", { headers, cache: "no-store" });
-    const config = await response.json().catch(() => ({}));
-    const siteKey = config?.captcha?.site_key;
-    if (!response.ok || config?.captcha?.enabled !== true || typeof siteKey !== "string" || !siteKey) throw new Error("CAPTCHA_NOT_CONFIGURED");
+    // Reuse AQX Identity's configured public Turnstile key.
+    const siteKey = "0x4AAAAAAF3T0LhduY-AjZNc";
+    host.style.display = "block";
+    host.style.width = "100%";
+    host.style.minHeight = "65px";
     if (!window.turnstile) {
       await new Promise((resolve, reject) => {
         const script = document.createElement("script");
@@ -291,10 +290,14 @@ window.AQX_WALLET_LIVE = true;
     }
     if (!window.turnstile) throw new Error("CAPTCHA_PROVIDER_UNAVAILABLE");
     const widgetId = window.turnstile.render(host, {
-      sitekey: siteKey, theme: "light", language: "ar",
+      sitekey: siteKey, theme: "light", size: "flexible",
       callback: (token) => { challenge = { token, issued: Date.now() }; host.classList.add("ok"); if (isLogin) updateLoginButton(); else updateCreateButton(); },
       "expired-callback": () => { challenge = null; host.classList.remove("ok"); if (isLogin) updateLoginButton(); else updateCreateButton(); },
-      "error-callback": () => { challenge = null; host.classList.remove("ok"); if (button) button.disabled = true; }
+      "error-callback": () => {
+        challenge = null; host.classList.remove("ok");
+        if (button) button.disabled = true;
+        showMessage(isLogin ? "#e2" : "#e1", "تعذر تحميل التحقق الأمني. حدّث الصفحة وحاول مرة أخرى.");
+      }
     });
     host.dataset.turnstileWidget = String(widgetId);
     if (isLogin) { $("#lp")?.addEventListener("input", updateLoginButton); updateLoginButton(); }
@@ -344,11 +347,13 @@ window.AQX_WALLET_LIVE = true;
     }
     if (data.password_set) {
       showScreen("login");
-      await requestChallenge("#login [data-bot]");
+      try { await requestChallenge("#login [data-bot]"); }
+      catch { showMessage("#e2", "تعذر تحميل مربع التحقق الأمني. أعد تحميل الصفحة."); }
       return;
     }
     showScreen("create");
-    await requestChallenge("#create [data-bot]");
+    try { await requestChallenge("#create [data-bot]"); }
+    catch { showMessage("#e1", "تعذر تحميل مربع التحقق الأمني. أعد تحميل الصفحة."); }
   }
 
   async function createPassword() {
