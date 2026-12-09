@@ -1,0 +1,53 @@
+name: AQX Wallet validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [integration/unified-wallet-gateway]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --input-type=module --check < wallet-live.js
+          node --input-type=module --check < wallet-ui.js
+      - name: Check wallet integration invariants
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const live = readFileSync('wallet-live.js', 'utf8');
+          const ui = readFileSync('wallet-ui.js', 'utf8');
+          const required = [
+            ['gateway endpoint', /functions\/v1\/aqx-wallet-gateway/.test(live)],
+            ['Identity bearer token', /Authorization["']?\s*:\s*["']Bearer\s*["']\s*\+\s*jwt/.test(live)],
+            ['AQX Identity session header', /["']x-aqx-session["']\s*:\s*identitySession/.test(live)],
+            ['wallet session header', /["']x-aqx-wallet-session["']/.test(live)],
+            ['dashboard service-session fragment handoff', /aqx_service_session/.test(live) && /sessionStorage\.setItem\(SERVICE_KEY/.test(live)],
+            ['service-session gateway header', /x-aqx-service-session/.test(live)],
+            ['transfer action mapping', /action === ["']transfer["']/.test(live) && /gatewayAction = ["']transfer["']/.test(live)],
+            ['withdrawal request action', /aqxGateway\(["']request_withdrawal["']/.test(ui)],
+            ['statement action', /aqxGateway\(["']statement["']/.test(ui) && /gatewayAction = ["']statement["']/.test(live)],
+            ['UI gateway integration', /aqx-wallet-gateway/.test(ui)],
+            ['no legacy wallet access token', !/aqx_wallet_access_token/.test(live + ui)],
+            ['unknown live balance stays unknown', /s\.available_balance == null \? null : Number\(s\.available_balance\)/.test(live)],
+            ['unknown UI balance stays unknown', /s\.available_balance==null\?null:Number\(s\.available_balance\)/.test(ui)],
+            ['unknown pending amount is not rendered as zero', /metrics\.pending == null \? "—"/.test(live)],
+            ['unknown transaction totals stay unknown', /metrics: \{ transactions: null, pending: null, deposits: null, withdrawals: null \}/.test(live) && /transactions:null,pending:null,deposits:null,withdrawals:null/.test(ui)],
+            ['no fallback-to-zero for live balance', !/Number\(s\.available_balance\s*\|\|\s*0\)/.test(live + ui)],
+          ];
+          const failed = required.filter(([, ok]) => !ok);
+          for (const [name, ok] of required) console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);
+          if (failed.length) process.exit(1);
+          NODE

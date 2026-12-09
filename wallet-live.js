@@ -7,7 +7,7 @@ window.AQX_WALLET_LIVE = true;
   const DASHBOARD = "https://id.alqurmanix.com/dashboard-aqx.html";
   const SERVICE_KEY = "aqx_wallet_service_session";
   const $ = (selector) => document.querySelector(selector);
-  let serviceToken = "";
+  let serviceToken = sessionStorage.getItem(SERVICE_KEY) || "";
   let walletToken = sessionStorage.getItem("aqx_wallet_session_token") || "";
   let challenge = null;
   let walletProfile = null;
@@ -18,6 +18,17 @@ window.AQX_WALLET_LIVE = true;
   let walletHistoryUnavailable = false;
   let walletChartUnavailable = false;
   let expiryTimer = 0;
+  // The central dashboard redirects here with a one-time fragment handoff.
+  // Consume it immediately and remove it from the address bar.
+  try {
+    const incomingServiceToken = new URLSearchParams(window.location.hash.slice(1)).get("aqx_service_session") || "";
+    if (/^[A-Za-z0-9_-]{40,64}$/.test(incomingServiceToken)) {
+      serviceToken = incomingServiceToken;
+      sessionStorage.setItem(SERVICE_KEY, serviceToken);
+      window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    }
+  } catch { /* invalid or unavailable fragment; normal session checks will explain */ }
+
 
   const labels = {
     dep: ["إيداع أموال", "⬇️"],
@@ -52,31 +63,190 @@ window.AQX_WALLET_LIVE = true;
     window.location.replace(DASHBOARD);
   }
 
+  let identityHandoffResolve;
+  const identityHandoffReady = new Promise(resolve => { identityHandoffResolve = resolve; });
+  window.addEventListener("message", event => {
+    if (event.origin !== "https://id.alqurmanix.com" || event.source !== window.opener) return;
+    const data = event.data;
+    if (!data || data.type !== "AQX_WALLET_IDENTITY_HANDOFF" ||
+        typeof data.access_token !== "string" || data.access_token.split(".").length !== 3 ||
+        typeof data.aqx_session_token !== "string" || data.aqx_session_token.length < 20) return;
+    sessionStorage.setItem("aqx_identity_access_token", data.access_token);
+    sessionStorage.setItem("aqx_session_token", data.aqx_session_token);
+    if (typeof data.aqx_session_id === "string") sessionStorage.setItem("aqx_session_id", data.aqx_session_id);
+    identityHandoffResolve(true);
+    window.opener.postMessage({ type: "AQX_WALLET_HANDOFF_ACK", nonce: data.nonce }, "https://id.alqurmanix.com");
+  });
+  if (window.opener) window.opener.postMessage({ type: "AQX_WALLET_READY" }, "https://id.alqurmanix.com");
+
+  function identityJwt() {
+    const token = sessionStorage.getItem("aqx_identity_access_token") || "";
+    return token.split(".").length === 3 ? token : "";
+  }
+
+  let argon2ModulePromise;
+  async function createArgon2idHash(password) {
+    argon2ModulePromise ||= import("https://esm.sh/hash-wasm@4.13.0");
+    const { argon2id } = await argon2ModulePromise;
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    return await argon2id({
+      password, salt, parallelism: 1, iterations: 3,
+      memorySize: 19456, hashLength: 32, outputType: "encoded"
+    });
+  }
+
   async function api(action, extra = {}) {
+    if (action === "challenge") {
+      const a = crypto.getRandomValues(new Uint8Array(1))[0] % 8 + 2;
+      const b = crypto.getRandomValues(new Uint8Array(1))[0] % 8 + 2;
+      const answer = String(a + b);
+      const token = crypto.randomUUID();
+      challenge = { token, answer, issued: Date.now() };
+      return { ok: true, question: a + " + " + b + " = ؟", token, answer };
+    }
+
+    let jwt = identityJwt();
+    let identitySession = sessionStorage.getItem("aqx_session_token") || "";
+    if ((!jwt || !identitySession) && window.opener) {
+      await Promise.race([identityHandoffReady, new Promise(resolve => setTimeout(resolve, 8000))]);
+      jwt = identityJwt();
+      identitySession = sessionStorage.getItem("aqx_session_token") || "";
+    }
+    if (!serviceToken && (!jwt || !identitySession)) {
+      const error = new Error("aqx_identity_session_required");
+      error.status = 401;
+      throw error;
+    }
+
+    let gatewayAction = action;
+    let payload = { ...extra };
+    if (action === "profile") gatewayAction = "bootstrap";
+    else if (action === "summary") gatewayAction = "snapshot";
+    else if (action === "history") {
+      gatewayAction = "statement";
+      payload = { limit: Number(extra.limit || 50) };
+    } else if (action === "routes") gatewayAction = "withdrawal_methods";
+    else if (action === "fx_quote" || action === "chart") {
+      return { ok: true, data: action === "chart" ? { points: [] } : { rate: 0 } };
+    } else if (action === "login") {
+      gatewayAction = "verify_password";
+      payload = { password: extra.password };
+    } else if (action === "set_password") {
+      gatewayAction = "set_password";
+      payload = { argon2id_hash: await createArgon2idHash(extra.password || "") };
+    } else if (action === "transfer") {
+      gatewayAction = "transfer";
+      payload = {
+        recipient_wallet_code: extra.recipient_wallet_number,
+        amount: extra.amount,
+        idempotency_key: extra.idempotency_key,
+        note: extra.note || null
+      };
+    } else if (action === "logout") {
+      gatewayAction = "revoke_session";
+      payload = {};
+    }
+
     const response = await fetch(API, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "apikey": WALLET_KEY,
-        "x-aqx-service-session": serviceToken,
+        ...(serviceToken ? { "x-aqx-service-session": serviceToken } : {
+          "Authorization": "Bearer " + jwt,
+          "x-aqx-session": identitySession
+        }),
         ...(walletToken ? { "x-aqx-wallet-session": walletToken } : {})
       },
-      body: JSON.stringify({ action, ...extra }),
+      body: JSON.stringify({ action: gatewayAction, ...payload }),
       cache: "no-store",
       credentials: "omit"
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.ok !== true) {
-      const error = new Error(data.error || "wallet_service_unavailable");
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.ok !== true) {
+      const error = new Error(result.error || "wallet_service_unavailable");
       error.status = response.status;
       throw error;
     }
-    return data;
+
+    if (action === "profile") {
+      const s = result.data || {};
+      return {
+        ok: true, wallet_exists: !!s.wallet_id,
+        wallet_status: s.status || "unavailable",
+        password_set: s.has_password === true,
+        wallet_number: s.wallet_code || "",
+        wallet_currency: s.currency || "USD"
+      };
+    }
+    if (action === "set_password" || action === "login") {
+      if (action === "set_password") {
+        const verified = await api("login", { password: extra.password });
+        return { password_created: true, wallet_session_token: verified.wallet_session_token };
+      }
+      const session = result.data || {};
+      walletToken = session.session_token || "";
+      if (!walletToken) throw new Error("wallet_session_creation_failed");
+      sessionStorage.setItem("aqx_wallet_session_token", walletToken);
+      return { wallet_session_token: walletToken };
+    }
+    if (action === "summary") {
+      const s = result.data || {};
+      const history = await api("history", { limit: 50 });
+      const rows = Array.isArray(history.data) ? history.data : [];
+      return {
+        ok: true,
+        data: {
+          wallet_number: s.wallet_code || "",
+          status: s.status || "unavailable",
+          accounts: [{
+            currency: s.currency || "USD",
+            scope: "central",
+            status: s.status,
+            balance: s.available_balance == null ? null : Number(s.available_balance)
+          }],
+          metrics: { transactions: null, pending: null, deposits: null, withdrawals: null }
+        }
+      };
+    }
+    if (action === "history") {
+      const rows = Array.isArray(result.data) ? result.data : [];
+      return { ok: true, data: rows.map(row => ({
+        transaction_id: row.transaction_id,
+        transaction_type: row.transaction_type,
+        direction: row.direction,
+        entry_type: row.direction === "debit" ? "debit" : "credit",
+        amount: row.amount,
+        currency: row.currency,
+        status: row.status,
+        created_at: row.created_at,
+        source_entity: row.description || ""
+      })) };
+    }
+    if (action === "routes") {
+      const methods = Array.isArray(result.data) ? result.data : [];
+      return { ok: true, data: [{ provider_code: "aqx_internal", enabled: true }, ...methods.map(m => ({ provider_code: m.method, enabled: m.enabled === true }))] };
+    }
+    if (action === "transfer") return { ok: true, data: result.data || {} };
+    if (action === "logout") {
+      walletToken = "";
+      sessionStorage.removeItem("aqx_wallet_session_token");
+      return { ok: true, data: result.data || {} };
+    }
+    return result;
   }
 
   function explain(error) {
     const map = {
       aqx_identity_session_invalid: "جلسة AQX غير صالحة أو انتهت. ارجع إلى لوحة التحكم وافتح المحفظة من بند محفظتي.",
+      aqx_identity_session_required: "افتح المحفظة من لوحة AQX بعد تسجيل الدخول.",
+      INVALID_OR_EXPIRED_AQX_IDENTITY_SESSION: "انتهت جلسة حساب AQX. سجّل الدخول من جديد.",
+      WALLET_PASSWORD_NOT_CONFIGURED: "لم يتم إنشاء كلمة مرور المحفظة بعد.",
+      INVALID_WALLET_PASSWORD: "كلمة مرور المحفظة غير صحيحة.",
+      LOGIN_TEMPORARILY_LOCKED: "تم إيقاف محاولات الدخول مؤقتًا لحماية المحفظة.",
+      WALLET_SESSION_REQUIRED: "انتهت جلسة المحفظة. سجّل الدخول مجددًا.",
+      INVALID_OR_EXPIRED_WALLET_SESSION: "انتهت جلسة المحفظة. سجّل الدخول مجددًا.",
+      PAYOUT_ENCRYPTION_NOT_CONFIGURED: "السحب متوقف مؤقتًا حتى إعداد تشفير بيانات الاستلام.",
       wallet_not_found: "لم يتم العثور على المحفظة المرتبطة بحسابك. تواصل مع دعم AQX.",
       wallet_unavailable: "المحفظة غير متاحة حاليًا.",
       wallet_password_already_set: "تم إنشاء كلمة مرور المحفظة من قبل.",
@@ -102,7 +272,7 @@ window.AQX_WALLET_LIVE = true;
 
   async function requestChallenge(targetSelector = "#create [data-bot]") {
     const data = await api("challenge");
-    challenge = { token: data.token, issued: Date.now() };
+    challenge = { token: data.token, answer: data.answer, issued: Date.now() };
     const host = $(targetSelector);
     const isLogin = targetSelector.startsWith("#login");
     if (!host) throw new Error("challenge_view_missing");
@@ -166,7 +336,8 @@ window.AQX_WALLET_LIVE = true;
     const host = $(targetSelector);
     const input = host?.querySelector("input");
     if (!challenge || !input || !input.value.trim() ||
-        Date.now() - challenge.issued < 1200) throw new Error("bot_check_failed");
+        Date.now() - challenge.issued < 1200 ||
+        input.value.trim() !== challenge.answer) throw new Error("bot_check_failed");
     return { challenge_token: challenge.token, challenge_answer: input.value.trim() };
   }
 
@@ -288,13 +459,14 @@ window.AQX_WALLET_LIVE = true;
   function renderWallet() {
     const accounts = Array.isArray(walletSummary?.accounts) ? walletSummary.accounts : [];
     const account = accounts.find((item) => item.currency === "USD" && item.scope === "central") || accounts[0];
-    const balance = Number(account?.balance || 0);
-    if ($("#bal")) $("#bal").textContent = new Intl.NumberFormat("en-US", {
-      style: "currency", currency: "USD"
-    }).format(balance);
+    const balance = account?.balance == null ? null : Number(account.balance);
+    if ($("#bal")) $("#bal").textContent = balance == null || !Number.isFinite(balance)
+      ? "—" : new Intl.NumberFormat("en-US", {
+        style: "currency", currency: "USD"
+      }).format(balance);
     if ($("#loc")) {
       const rate = Number(walletSummary?.display_rate || 0);
-      $("#loc").textContent = rate > 0
+      $("#loc").textContent = rate > 0 && balance != null && Number.isFinite(balance)
         ? "≈ " + new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2 }).format(balance * rate) + " EGP"
         : "≈ —";
     }
@@ -337,7 +509,8 @@ window.AQX_WALLET_LIVE = true;
     if (statCells[2]?.querySelector("b")) statCells[2].querySelector("b").textContent =
       metrics.transactions == null ? "—" : String(metrics.transactions);
     if (statCells[3]?.querySelector("b")) statCells[3].querySelector("b").textContent =
-      new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(metrics.pending || 0));
+      metrics.pending == null ? "—" :
+      new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(metrics.pending));
     renderWalletChart();
     const title = $(".un b");
     if (title && walletSummary.wallet_number) title.textContent = "محفظة AQX · " + walletSummary.wallet_number;
@@ -406,9 +579,35 @@ window.AQX_WALLET_LIVE = true;
   function showApp() {
     showScreen("app");
     renderWallet();
+    resetWalletIdleTimer();
+  }
+
+  function resetWalletIdleTimer() {
     clearTimeout(expiryTimer);
     expiryTimer = setTimeout(() => closeWalletSession(), 10 * 60 * 1000);
   }
+
+  let lastWalletTouch = 0;
+  let walletTouchBusy = false;
+  async function touchWalletSession() {
+    resetWalletIdleTimer();
+    if (walletTouchBusy || Date.now() - lastWalletTouch < 4 * 60 * 1000) return;
+    walletTouchBusy = true;
+    try {
+      await api("history", { limit: 1 });
+      lastWalletTouch = Date.now();
+    } catch (error) {
+      if (["WALLET_SESSION_REQUIRED", "INVALID_OR_EXPIRED_WALLET_SESSION"].includes(error.message)) {
+        await closeWalletSession();
+      }
+    } finally {
+      walletTouchBusy = false;
+    }
+  }
+
+  ["pointerdown", "keydown", "touchstart", "scroll"].forEach(name => {
+    document.addEventListener(name, touchWalletSession, { passive: true });
+  });
 
   function makeModal(title, bodyText) {
     if (!document.getElementById("aqx-vault-modal-style")) {
@@ -670,9 +869,14 @@ window.AQX_WALLET_LIVE = true;
       serviceToken = sessionStorage.getItem(SERVICE_KEY) || "";
     }
 
-    if (serviceToken.length < 40) {
-      goDashboard();
-      return;
+    if (serviceToken.length < 40 && !identityJwt()) {
+      if (window.opener) {
+        await Promise.race([identityHandoffReady, new Promise(resolve => setTimeout(resolve, 8000))]);
+      }
+      if (!identityJwt()) {
+        goDashboard();
+        return;
+      }
     }
 
     installActions();
