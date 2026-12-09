@@ -181,14 +181,18 @@ window.AQX_WALLET_LIVE = true;
       const s = result.data || {};
       const history = await api("history", { limit: 50 });
       const rows = Array.isArray(history.data) ? history.data : [];
-      const total = rows.length;
       return {
         ok: true,
         data: {
           wallet_number: s.wallet_code || "",
           status: s.status || "unavailable",
-          accounts: [{ currency: s.currency || "USD", scope: "central", status: s.status, balance: Number(s.available_balance || 0) }],
-          metrics: { transactions: total, pending: 0, deposits: 0, withdrawals: 0 }
+          accounts: [{
+            currency: s.currency || "USD",
+            scope: "central",
+            status: s.status,
+            balance: s.available_balance == null ? null : Number(s.available_balance)
+          }],
+          metrics: { transactions: null, pending: null, deposits: null, withdrawals: null }
         }
       };
     }
@@ -442,13 +446,14 @@ window.AQX_WALLET_LIVE = true;
   function renderWallet() {
     const accounts = Array.isArray(walletSummary?.accounts) ? walletSummary.accounts : [];
     const account = accounts.find((item) => item.currency === "USD" && item.scope === "central") || accounts[0];
-    const balance = Number(account?.balance || 0);
-    if ($("#bal")) $("#bal").textContent = new Intl.NumberFormat("en-US", {
-      style: "currency", currency: "USD"
-    }).format(balance);
+    const balance = account?.balance == null ? null : Number(account.balance);
+    if ($("#bal")) $("#bal").textContent = balance == null || !Number.isFinite(balance)
+      ? "—" : new Intl.NumberFormat("en-US", {
+        style: "currency", currency: "USD"
+      }).format(balance);
     if ($("#loc")) {
       const rate = Number(walletSummary?.display_rate || 0);
-      $("#loc").textContent = rate > 0
+      $("#loc").textContent = rate > 0 && balance != null && Number.isFinite(balance)
         ? "≈ " + new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 2 }).format(balance * rate) + " EGP"
         : "≈ —";
     }
@@ -491,7 +496,8 @@ window.AQX_WALLET_LIVE = true;
     if (statCells[2]?.querySelector("b")) statCells[2].querySelector("b").textContent =
       metrics.transactions == null ? "—" : String(metrics.transactions);
     if (statCells[3]?.querySelector("b")) statCells[3].querySelector("b").textContent =
-      new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(metrics.pending || 0));
+      metrics.pending == null ? "—" :
+      new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(metrics.pending));
     renderWalletChart();
     const title = $(".un b");
     if (title && walletSummary.wallet_number) title.textContent = "محفظة AQX · " + walletSummary.wallet_number;
