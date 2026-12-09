@@ -91,7 +91,7 @@ window.AQX_WALLET_LIVE = true;
       const answer = String(a + b);
       const token = crypto.randomUUID();
       challenge = { token, answer, issued: Date.now() };
-      return { ok: true, question: a + " + " + b + " = ؟", token };
+      return { ok: true, question: a + " + " + b + " = ؟", token, answer };
     }
 
     let jwt = identityJwt();
@@ -229,7 +229,7 @@ window.AQX_WALLET_LIVE = true;
       LOGIN_TEMPORARILY_LOCKED: "تم إيقاف محاولات الدخول مؤقتًا لحماية المحفظة.",
       WALLET_SESSION_REQUIRED: "انتهت جلسة المحفظة. سجّل الدخول مجددًا.",
       INVALID_OR_EXPIRED_WALLET_SESSION: "انتهت جلسة المحفظة. سجّل الدخول مجددًا.",
-      PAYOUT_ENCRYPTION_NOT_CONFIGURED: "السحب متوقف مؤقتًا حتى إعداد تشفير بيانات الاستلام.";
+      PAYOUT_ENCRYPTION_NOT_CONFIGURED: "السحب متوقف مؤقتًا حتى إعداد تشفير بيانات الاستلام.",
       wallet_not_found: "لم يتم العثور على المحفظة المرتبطة بحسابك. تواصل مع دعم AQX.",
       wallet_unavailable: "المحفظة غير متاحة حاليًا.",
       wallet_password_already_set: "تم إنشاء كلمة مرور المحفظة من قبل.",
@@ -255,7 +255,7 @@ window.AQX_WALLET_LIVE = true;
 
   async function requestChallenge(targetSelector = "#create [data-bot]") {
     const data = await api("challenge");
-    challenge = { token: data.token, issued: Date.now() };
+    challenge = { token: data.token, answer: data.answer, issued: Date.now() };
     const host = $(targetSelector);
     const isLogin = targetSelector.startsWith("#login");
     if (!host) throw new Error("challenge_view_missing");
