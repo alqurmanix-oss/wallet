@@ -175,16 +175,6 @@ main{max-width:1100px;margin:0 auto}
 <div id="mroot"></div>
 
 
-<script>
-(()=>{try{
- const p=new URLSearchParams(location.hash.replace(/^#/,""));
- const service=p.get("aqx_service_session")||sessionStorage.getItem("aqx_wallet_service_session")||"";
- const jwt=sessionStorage.getItem("aqx_identity_access_token")||"";
- if(!/^[A-Za-z0-9_-]{40,200}$/.test(service)&&jwt.split(".").length!==3){
-  location.replace("https://id.alqurmanix.com/dashboard-aqx.html");
- }
-}catch(_){location.replace("https://id.alqurmanix.com/dashboard-aqx.html");}})();
-</script>
-<script defer src="wallet-live.js?v=20261209-14"></script>
+<script defer src="wallet-live.js?v=20261209-15"></script>
 </body>
 </html>
