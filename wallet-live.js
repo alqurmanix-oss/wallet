@@ -253,7 +253,10 @@ window.AQX_WALLET_LIVE = true;
       wallet_session_expired: "انتهت جلسة المحفظة بعد 10 دقائق من عدم النشاط. سجّل الدخول مجددًا.",
       wallet_session_creation_failed: "تعذر إنشاء جلسة المحفظة الآمنة. حاول مرة أخرى.",
       password_policy_or_confirmation_failed: "كلمة المرور يجب أن تكون 8 أحرف على الأقل، وتحتوي على حرف كبير وصغير ورقم ورمز، دون مسافات، مع تطابق التأكيد.",
-      bot_check_failed: "يرجى تأكيد أنك لست روبوتًا.",
+      bot_check_failed: "تعذر إكمال التحقق الأمني. حاول مرة أخرى.",
+      CAPTCHA_PROVIDER_UNAVAILABLE: "تعذر تشغيل الحماية الأمنية الآن. لم يتم السماح بالدخول دون التحقق.",
+      CAPTCHA_PROVIDER_TIMEOUT: "انتهت مهلة التحقق الأمني. حاول مرة أخرى.",
+      CAPTCHA_TOKEN_EXPIRED: "انتهت صلاحية التحقق الأمني. حاول مرة أخرى.",
       insufficient_wallet_balance: "الرصيد غير كافٍ لإتمام التحويل.",
       invalid_recipient_wallet: "رقم محفظة المستلم غير صحيح. الصيغة المطلوبة AQXW- متبوعة بـ16 حرفًا أو رقمًا.",
       recipient_wallet_unavailable: "محفظة المستلم غير متاحة.",
@@ -381,8 +384,8 @@ window.AQX_WALLET_LIVE = true;
       return;
     } catch (error) {
       showMessage("#e1", explain(error));
-      if (button) button.disabled = false;
       try { window.turnstile?.reset(captchaWidgetId); } catch {}
+      updateCreateButton();
     }
   }
 
@@ -408,8 +411,8 @@ window.AQX_WALLET_LIVE = true;
     } catch (error) {
       showMessage("#e2", explain(error));
       if ($("#lp")) $("#lp").value = "";
-      if (button) button.disabled = false;
       try { window.turnstile?.reset(captchaWidgetId); } catch {}
+      updateLoginButton();
     }
   }
 
