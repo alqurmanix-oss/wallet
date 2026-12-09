@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#5B4BFF">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex"><meta name="googlebot" content="noindex,nofollow,noarchive"><meta name="bingbot" content="noindex,nofollow"><meta name="color-scheme" content="light"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://esm.sh 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://mdruncdwyinpokevymgf.supabase.co https://fkiokwwztbyztleeuwks.supabase.co https://esm.sh; frame-ancestors 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://esm.sh 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://mdruncdwyinpokevymgf.supabase.co https://fkiokwwztbyztleeuwks.supabase.co https://challenges.cloudflare.com https://esm.sh; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%235B4BFF'/%3E%3Cstop offset='1' stop-color='%2300C9A7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='43' font-size='30' font-weight='900' text-anchor='middle' fill='%23fff' font-family='Arial'%3EAQ%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
@@ -36,7 +36,7 @@ p.s{color:var(--mut);font-size:14px;line-height:1.9}
 .bar{height:8px;border-radius:9px;background:#e6e9fb;overflow:hidden;margin:6px 0 10px}.bar i{display:block;height:100%;width:0;border-radius:9px;transition:.4s;background:var(--r)}
 .rules{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;color:var(--mut)}
 .rules li{padding:7px 10px;border-radius:10px;background:#f0f2ff;transition:.3s}
-.rules li.ok{color:#066b45;background:#e6fff3;box-shadow:0 0 0 1px var(--neon),0 0 14px 1px rgba(25,230,140,.7);text-shadow:0 0 6px rgba(25,230,140,.5)}
+.rules li.ok{color:#006b3e;background:#e4fff1;box-shadow:0 0 0 1.5px #19e68c,0 0 8px 2px rgba(25,230,140,.9),0 0 20px 4px rgba(25,230,140,.55);text-shadow:0 0 7px rgba(25,230,140,.85)}
 .bot{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px dashed var(--bd);border-radius:16px;padding:10px 14px;margin:14px 0;font-weight:700}
 .bot input[type="checkbox"]{flex:0 0 19px;width:19px;height:19px;margin:0;accent-color:var(--v);cursor:pointer}.bot label{cursor:pointer}.bot.ok{border-color:var(--neon);background:#effff8}
 .hp{position:absolute;left:-9999px;opacity:0}
@@ -177,6 +177,7 @@ main{max-width:1100px;margin:0 auto}
 <div id="mroot"></div>
 
 
-<script defer src="wallet-live.js?v=20261209-16"></script>
+<script defer src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
+<script defer src="wallet-live.js?v=20261209-17"></script>
 </body>
 </html>
