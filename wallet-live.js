@@ -560,9 +560,35 @@ window.AQX_WALLET_LIVE = true;
   function showApp() {
     showScreen("app");
     renderWallet();
+    resetWalletIdleTimer();
+  }
+
+  function resetWalletIdleTimer() {
     clearTimeout(expiryTimer);
     expiryTimer = setTimeout(() => closeWalletSession(), 10 * 60 * 1000);
   }
+
+  let lastWalletTouch = 0;
+  let walletTouchBusy = false;
+  async function touchWalletSession() {
+    resetWalletIdleTimer();
+    if (walletTouchBusy || Date.now() - lastWalletTouch < 4 * 60 * 1000) return;
+    walletTouchBusy = true;
+    try {
+      await api("history", { limit: 1 });
+      lastWalletTouch = Date.now();
+    } catch (error) {
+      if (["WALLET_SESSION_REQUIRED", "INVALID_OR_EXPIRED_WALLET_SESSION"].includes(error.message)) {
+        await closeWalletSession();
+      }
+    } finally {
+      walletTouchBusy = false;
+    }
+  }
+
+  ["pointerdown", "keydown", "touchstart", "scroll"].forEach(name => {
+    document.addEventListener(name, touchWalletSession, { passive: true });
+  });
 
   function makeModal(title, bodyText) {
     if (!document.getElementById("aqx-vault-modal-style")) {
