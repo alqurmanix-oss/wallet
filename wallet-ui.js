@@ -43,7 +43,8 @@ if(main){
  readiness.style.cssText="margin:0 0 16px;padding:12px 16px;border:1px solid #b78b43;border-radius:12px;background:#3a2c1722;color:inherit;line-height:1.8";
  readiness.textContent="حالة المحرك المالي: رصيد USD ودفتر الأستاذ متصلان بقاعدة AQX. التحويلات داخل AQX متاحة؛ سحب Vodafone Cash يتطلب توثيق وسيلة السحب ومراجعة يدوية؛ الإيداع الخارجي غير مفعّل.";
  main.prepend(readiness);
- if(["add-funds","exchange","beneficiaries","statements","limits","profile","support"].includes(page)){
+ if(page==="statements"){const statementButton=main?.querySelector("button.primary");if(statementButton)statementButton.addEventListener("click",()=>{location.href="transactions.html";});}
+ if(["add-funds","exchange","beneficiaries","limits","profile","support"].includes(page)){
   main.querySelectorAll("button.primary").forEach(button=>{
    button.disabled=true;
    button.textContent="غير متاح حاليًا";
@@ -116,7 +117,7 @@ async function renderWalletSend(){
  const panel=aqxWalletNode("section","formcard");
  panel.append(aqxWalletNode("h3","","تحويل داخلي بين محافظ AQX"));
  panel.append(aqxWalletNode("p","muted","التحويل بالدولار الأمريكي فقط. تأكد من رقم محفظة المستلم قبل التأكيد."));
- const recipient=aqxWalletField(panel,"رقم محفظة المستلم","text","AQW-XXXXXXXXXXXXXXXX");
+ const recipient=aqxWalletField(panel,"رقم محفظة المستلم","text","AQXW-XXXXXXXXXXXXXXXX");
  const amount=aqxWalletField(panel,"المبلغ (USD)","number","0.00");
  const note=aqxWalletField(panel,"ملاحظة اختيارية","text","ملاحظة التحويل");
  const submit=aqxWalletNode("button","primary","مراجعة التحويل");submit.type="button";panel.append(submit);
@@ -130,7 +131,7 @@ async function renderWalletSend(){
   submit.disabled=true;status.textContent="جارٍ تنفيذ التحويل…";
   try{
    const result=await aqxWalletService("transfer",{recipient_wallet_number:wallet,amount:value,currency_code:"USD",idempotency_key:crypto.randomUUID(),note:memo});
-   status.textContent="تم التحويل بنجاح. رقم العملية: "+(result.sender_transaction_id||"تم التسجيل");
+   status.textContent="تم التحويل بنجاح. رقم العملية: "+(result.source_transaction_id||result.sender_transaction_id||"تم التسجيل");
    recipient.value="";amount.value="";note.value="";
    setTimeout(()=>location.reload(),900);
   }catch(error){status.textContent=error.message==="insufficient_wallet_balance"?"الرصيد غير كافٍ.":"تعذر تنفيذ التحويل: "+error.message;submit.disabled=false;}
