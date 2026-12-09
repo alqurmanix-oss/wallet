@@ -56,6 +56,7 @@ if(main){
 async function aqxWalletService(action,extra={}){
  if(action==="transfer")return await aqxGateway("transfer",{recipient_wallet_code:extra.recipient_wallet_number||extra.recipient_wallet_code,amount:extra.amount,idempotency_key:extra.idempotency_key,note:extra.note||null});
  if(action==="withdrawal_methods")return await aqxGateway("withdrawal_methods");
+ if(action==="request_withdrawal")return await aqxGateway("request_withdrawal",{amount:extra.amount,payout_method:extra.payout_method,destination:extra.destination,idempotency_key:extra.idempotency_key});
  if(action==="statement")return await aqxGateway("statement",{limit:extra.limit||50,before:extra.before||null});
  if(action==="withdrawal_destination_list"||action==="withdrawal_history")return [];
  if(action==="withdrawal_destination_save"||action==="vodafone_withdrawal_request")throw new Error("FEATURE_NOT_AVAILABLE_IN_CURRENT_GATEWAY");
@@ -73,79 +74,41 @@ function aqxWalletField(parent,labelText,type,placeholder){
 async function renderWalletPaymentMethods(){
  main.replaceChildren();
  const panel=aqxWalletNode("section","formcard");
- panel.append(aqxWalletNode("h3","","وسيلة السحب المحفوظة"));
- panel.append(aqxWalletNode("p","muted","أدخل رقم Vodafone Cash الخاص بك. يُحفظ الرقم مشفرًا، ولا يظهر كاملًا بعد الحفظ."));
- const phone=aqxWalletField(panel,"رقم Vodafone Cash","tel","01xxxxxxxxx");
- const save=aqxWalletNode("button","primary","حفظ رقم السحب");save.type="button";panel.append(save);
- const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);
- const list=aqxWalletNode("div","tx-list");panel.append(list);main.append(panel);
- async function refresh(){
-  const data=await aqxWalletService("withdrawal_destination_list");
-  list.replaceChildren();
-  const rows=Array.isArray(data)?data:[];
-  if(!rows.length){list.append(aqxWalletNode("p","muted","لا توجد وسيلة سحب محفوظة."));return rows;}
-  rows.forEach(row=>{
-   const line=aqxWalletNode("div","securityline");
-   line.append(aqxWalletNode("b","",row.destination_type==="vodafone_cash"?"Vodafone Cash":row.destination_type));
-   line.append(aqxWalletNode("small","",(row.masked_destination||"")+" · "+(row.verification_status==="verified"?"تم التحقق":row.verification_status==="pending_verification"?"بانتظار التحقق":"غير متاح")));
-   list.append(line);
-  });
-  return rows;
- }
- save.addEventListener("click",async()=>{
-  const value=phone.value.trim();
-  if(!/^01[0125][0-9]{8}$/.test(value)){status.textContent="أدخل رقم Vodafone Cash مصريًا صحيحًا.";return;}
-  save.disabled=true;status.textContent="جارٍ حفظ الرقم بشكل مشفر…";
-  try{
-   const result=await aqxWalletService("withdrawal_destination_save",{destination_type:"vodafone_cash",destination_value:value});
-   phone.value="";status.textContent="تم حفظ الرقم. حالة الوسيلة: بانتظار التحقق قبل إتاحة السحب.";
-   await refresh();
-  }catch(error){status.textContent="تعذر حفظ الرقم: "+error.message;}
-  finally{save.disabled=false;}
- });
- try{await refresh();}catch(error){status.textContent="تعذر تحميل وسائل السحب: "+error.message;}
+ panel.append(aqxWalletNode("h3","","وسائل السحب المتاحة"));
+ panel.append(aqxWalletNode("p","muted","الطرق الظاهرة هنا مفعّلة في إعدادات المحرك فقط؛ هذا لا يعني أن مزود الصرف الخارجي متصل أو أن الدفع آلي."));
+ const status=aqxWalletNode("p","muted","جارٍ تحميل الطرق…"),list=aqxWalletNode("div","tx-list");
+ panel.append(status,list);main.append(panel);
+ try{
+  const methods=await aqxWalletService("withdrawal_methods");
+  list.replaceChildren();const rows=Array.isArray(methods)?methods:[];
+  if(!rows.length){status.textContent="لا توجد طرق سحب مسجلة.";return;}
+  status.textContent="حالة الطرق من إعدادات المحفظة:";
+  rows.forEach(item=>{const line=aqxWalletNode("div","securityline");line.append(aqxWalletNode("b","",String(item.method||"طريقة سحب")));line.append(aqxWalletNode("small","",item.enabled===true?"مفعّلة في الإعدادات":"غير مفعّلة"));list.append(line);});
+ }catch(error){status.textContent="تعذر تحميل الطرق: "+error.message;}
 }
 async function renderWalletWithdraw(){
  main.replaceChildren();
  const panel=aqxWalletNode("section","formcard");
- panel.append(aqxWalletNode("h3","","طلب سحب عبر Vodafone Cash"));
- panel.append(aqxWalletNode("p","muted","يُسجل طلب السحب بالدولار الأمريكي، ويُحسب المقابل بالجنيه المصري وفق سعر الصرف النشط. تتم مراجعة التحويل يدويًا."));
+ panel.append(aqxWalletNode("h3","","طلب سحب"));
+ panel.append(aqxWalletNode("p","muted","إرسال الطلب يحجز المبلغ وفق محرك المحفظة، ولا يعني تنفيذ تحويل خارجي تلقائي. تُشفّر بيانات الاستلام على الخادم قبل التخزين."));
  const amount=aqxWalletField(panel,"مبلغ السحب (USD)","number","0.00");
- const quote=aqxWalletNode("p","muted","");panel.append(quote);
+ const methodWrap=aqxWalletNode("div","field");methodWrap.append(aqxWalletNode("label","","وسيلة الاستلام"));
+ const method=aqxWalletNode("select");method.add(new Option("اختر وسيلة الاستلام",""));methodWrap.append(method);panel.append(methodWrap);
+ const destination=aqxWalletField(panel,"بيانات الاستلام","text","أدخل بيانات الاستلام");
  const submit=aqxWalletNode("button","primary","إرسال طلب السحب");submit.type="button";panel.append(submit);
- const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);
- const destination=aqxWalletNode("div","securityline");panel.append(destination);
- const history=aqxWalletNode("section","formcard");history.append(aqxWalletNode("h3","","طلبات السحب السابقة"));main.append(panel,history);
- let verified=false;
- try{
-  const rows=await aqxWalletService("withdrawal_destination_list");
-  const list=Array.isArray(rows)?rows:[];
-  const target=list.find(x=>x.destination_type==="vodafone_cash"&&x.verification_status==="verified");
-  verified=!!target;
-  destination.textContent=target?"وسيلة السحب المعتمدة: "+target.masked_destination:"لا توجد وسيلة Vodafone Cash مؤكدة. احفظ رقمك من صفحة وسائل الدفع وانتظر التحقق.";
-  submit.disabled=!verified;
-  submit.style.opacity=verified?"1":".55";
-  const requests=await aqxWalletService("withdrawal_history");
-  const records=Array.isArray(requests)?requests:[];
-  if(!records.length)history.append(aqxWalletNode("p","muted","لا توجد طلبات سحب سابقة."));
-  records.forEach(r=>{
-   const line=aqxWalletNode("div","securityline");
-   line.append(aqxWalletNode("b","",r.request_no||"طلب سحب"));
-   line.append(aqxWalletNode("small","",Number(r.amount_usd).toFixed(2)+" USD · "+Number(r.amount_egp).toFixed(2)+" EGP · "+r.status+" · "+new Date(r.created_at).toLocaleString(lang)));
-   history.append(line);
-  });
- }catch(error){status.textContent="تعذر تحميل بيانات السحب: "+error.message;submit.disabled=true;}
+ const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);main.append(panel);
+ let enabled=[];
+ try{const methods=await aqxWalletService("withdrawal_methods");enabled=(Array.isArray(methods)?methods:[]).filter(x=>x.enabled===true);enabled.forEach(x=>method.add(new Option(String(x.method),String(x.method))));if(!enabled.length){submit.disabled=true;status.textContent="لا توجد وسيلة سحب مفعّلة حاليًا.";}}
+ catch(error){submit.disabled=true;status.textContent="تعذر تحميل وسائل السحب: "+error.message;}
  submit.addEventListener("click",async()=>{
-  const value=Number(amount.value);
-  if(!verified){status.textContent="يجب التحقق من وسيلة السحب أولًا.";return;}
+  const value=Number(amount.value),payoutMethod=method.value,dest=destination.value.trim();
   if(!Number.isFinite(value)||value<=0){status.textContent="أدخل مبلغًا صحيحًا أكبر من صفر.";return;}
-  submit.disabled=true;status.textContent="جارٍ تسجيل طلب السحب وحجز المبلغ…";
-  try{
-   const result=await aqxWalletService("vodafone_withdrawal_request",{amount_usd:value,idempotency_key:crypto.randomUUID()});
-   status.textContent="تم تسجيل طلبك "+result.request_no+" بمبلغ "+Number(result.amount_usd).toFixed(2)+" USD (ما يعادل "+Number(result.amount_egp).toFixed(2)+" EGP).";
-   amount.value="";
-   setTimeout(()=>location.reload(),800);
-  }catch(error){status.textContent="تعذر تسجيل طلب السحب: "+error.message;submit.disabled=false;}
+  if(!enabled.some(x=>x.method===payoutMethod)){status.textContent="اختر وسيلة سحب مفعّلة.";return;}
+  if(dest.length<3||dest.length>1024){status.textContent="أدخل بيانات استلام صحيحة.";return;}
+  if(!window.confirm("تأكيد إرسال طلب سحب بقيمة "+value.toFixed(2)+" USD؟"))return;
+  submit.disabled=true;status.textContent="جارٍ إرسال طلب السحب…";
+  try{const result=await aqxWalletService("request_withdrawal",{amount:value,payout_method:payoutMethod,destination:dest,idempotency_key:crypto.randomUUID()});status.textContent="تم تسجيل طلب السحب "+(result?.withdrawal_request_id||"")+". الطلب بانتظار المراجعة.";amount.value="";destination.value="";}
+  catch(error){status.textContent=error.message==="PAYOUT_ENCRYPTION_NOT_CONFIGURED"?"السحب متوقف بأمان حتى إعداد مفتاح تشفير بيانات الاستلام.":"تعذر إرسال الطلب: "+error.message;submit.disabled=false;}
  });
 }
 async function renderWalletSend(){
@@ -184,41 +147,27 @@ const fmtAmount=(n,c)=>new Intl.NumberFormat(lang,{minimumFractionDigits:2,maxim
 const balanceNode=main?.querySelector(".amount strong");
 if(balanceNode)balanceNode.textContent=fmtAmount(walletBalance,walletCurrency);
 const localEquivalent=main?.querySelector(".amount small");
-if(localEquivalent){
- localEquivalent.hidden=false;
- if(walletCurrency==="USD"&&currency){
-  try{
-   const fxResponse=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_fx_quote",{method:"POST",headers:{apikey:AQX_WALLET_ANON,Authorization:"Bearer "+aqxWalletIdentityJwt(),"Content-Type":"application/json","x-aqx-session":sessionStorage.getItem("aqx_session_token")||""},body:JSON.stringify({p_quote_currency:currency}),cache:"no-store"});
-   const fx=fxResponse.ok?await fxResponse.json():null;
-   if(fx?.ok&&Number(fx.rate)>0)localEquivalent.textContent=fmtAmount(walletBalance*Number(fx.rate),currency)+" · "+country+" (سعر الصرف المعتمد)";
-   else localEquivalent.textContent="سعر التحويل إلى "+currency+" غير متاح حاليًا";
-  }catch(e){localEquivalent.textContent="تعذر تحميل سعر العملة المحلية"}
- }else{
-  localEquivalent.textContent="العملة المسجلة للحساب: "+walletCurrency+" — لا يوجد سعر تحويل معتمد لهذه العملة إلى "+currency;
- }
-}
+if(localEquivalent){localEquivalent.hidden=false;localEquivalent.textContent="سعر التحويل إلى "+currency+" غير متاح من محرك المحفظة حاليًا";}
 async function renderWalletChart(period){
- const headers={apikey:AQX_WALLET_ANON,Authorization:"Bearer "+aqxWalletIdentityJwt(),"Content-Type":"application/json","x-aqx-session":sessionStorage.getItem("aqx_session_token")||""};
- const response=await fetch("https://fkiokwwztbyztleeuwks.supabase.co/rest/v1/rpc/aqx_wallet_my_chart",{method:"POST",headers,body:JSON.stringify({p_period:period}),cache:"no-store"});
- if(!response.ok)throw new Error("wallet_chart_unavailable");
- const data=await response.json(),points=Array.isArray(data.points)?data.points:[];
- const bars=Array.from(document.querySelectorAll("#walletChartBars i"));
- const values=points.map(p=>Math.abs(Number(p.amount)||0)),max=Math.max(0,...values);
- bars.forEach((bar,index)=>{const pi=bars.length<=1?0:Math.round(index*(points.length-1)/(bars.length-1));const value=values[pi]||0;bar.style.height=(max?Math.max(5,value/max*100):5)+"%";bar.title=points[pi]?fmtAmount(points[pi].amount,"USD"):"0 USD"});
- document.querySelectorAll("[data-wallet-period]").forEach(button=>{const active=button.dataset.walletPeriod===period;button.classList.toggle("primary",active);button.classList.toggle("secondary",!active)});
- const total=values.reduce((a,b)=>a+b,0);
+ const now=Date.now(),days=period==="daily"?1:period==="weekly"?7:period==="monthly"?30:365;
+ const rows=Array.isArray(walletSummary.history)?walletSummary.history:[];
+ const points=rows.filter(row=>row.created_at&&now-Date.parse(row.created_at)<=days*86400000);
+ const values=points.map(row=>Math.abs(Number(row.amount)||0)).slice(0,12).reverse();
+ const bars=Array.from(document.querySelectorAll("#walletChartBars i")),max=Math.max(0,...values);
+ bars.forEach((bar,index)=>{const value=values.length?values[Math.min(values.length-1,Math.floor(index*values.length/Math.max(1,bars.length))) ]||0:0;bar.style.height=(max?Math.max(5,value/max*100):5)+"%";bar.title=value.toFixed(2)+" USD";});
+ document.querySelectorAll("[data-wallet-period]").forEach(button=>{const active=button.dataset.walletPeriod===period;button.classList.toggle("primary",active);button.classList.toggle("secondary",!active);});
  const caption=period==="daily"?"آخر 24 ساعة":period==="weekly"?"آخر 7 أيام":period==="monthly"?"آخر 30 يومًا":"آخر 12 شهرًا";
- $("walletChartCaption").textContent=points.length?"النشاط خلال "+caption+" · صافي الحركة: "+fmtAmount(total,"USD"):"لا توجد بيانات نشاط لهذه الفترة.";
+ $("walletChartCaption").textContent=points.length?"النشاط خلال "+caption+" · عدد الحركات: "+points.length:"لا توجد بيانات نشاط لهذه الفترة.";
 }
-document.querySelectorAll("[data-wallet-period]").forEach(button=>button.addEventListener("click",()=>renderWalletChart(button.dataset.walletPeriod).catch(error=>{$("walletChartCaption").textContent="تعذر تحميل الرسم البياني حاليًا."})));
-renderWalletChart("daily").catch(error=>{$("walletChartCaption").textContent="تعذر تحميل الرسم البياني حاليًا."});
+document.querySelectorAll("[data-wallet-period]").forEach(button=>button.addEventListener("click",()=>renderWalletChart(button.dataset.walletPeriod)));
+renderWalletChart("daily");
 const walletNumber=String(walletSummary.wallet_number||"");
 const numberNode=$("#walletNumber");
 if(numberNode){numberNode.dataset.full=walletNumber;numberNode.childNodes[0].textContent=walletNumber?"•••• •••• "+walletNumber.slice(-4)+" ":"غير متاح ";}
 const stats=main?.querySelectorAll(".stats .stat");
 if(stats?.length>=3){
  const metrics=walletSummary.metrics||{};
- const vals=[fmtAmount(metrics.pending||0,"USD"),fmtAmount(metrics.deposits||0,"USD"),fmtAmount(metrics.withdrawals||0,"USD")];
+ const vals=[metrics.pending==null?"—":fmtAmount(metrics.pending,"USD"),metrics.deposits==null?"—":fmtAmount(metrics.deposits,"USD"),metrics.withdrawals==null?"—":fmtAmount(metrics.withdrawals,"USD")];
  const labels=["الرصيد المعلّق","إجمالي الإيداعات","إجمالي السحوبات"];
  stats.forEach((node,i)=>{const label=node.querySelector("label"),value=node.querySelector("strong");if(label)label.textContent=labels[i];if(value)value.textContent=String(vals[i]);});
 }
