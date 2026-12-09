@@ -181,8 +181,7 @@ window.AQX_WALLET_LIVE = true;
     }
     if (action === "set_password" || action === "login") {
       if (action === "set_password") {
-        const verified = await api("login", { password: extra.password });
-        return { password_created: true, wallet_session_token: verified.wallet_session_token };
+        return { password_created: true };
       }
       const session = result.data || {};
       walletToken = session.session_token || "";
@@ -321,9 +320,9 @@ window.AQX_WALLET_LIVE = true;
   function updateLoginButton() {
     const button = $("#go");
     const host = $("#login [data-bot]");
-    const verified = host?.querySelector('input[type="checkbox"]')?.checked === true;
+    const verified = Boolean(challenge?.token);
     const password = $("#lp")?.value || "";
-    const challengeReady = Boolean(challenge && verified && Date.now() - challenge.issued >= 1200);
+    const challengeReady = Boolean(challenge?.token && verified);
     if (button) button.disabled = !(password.length >= 8 && challengeReady);
   }
 
@@ -367,15 +366,13 @@ window.AQX_WALLET_LIVE = true;
         captcha_token: proof.captcha_token,
         honeypot: $("#hp1")?.value || ""
       });
-      if (result.password_created !== true || typeof result.wallet_session_token !== "string") {
-        throw new Error("password_creation_failed");
-      }
-      walletToken = result.wallet_session_token;
-      sessionStorage.setItem("aqx_wallet_session_token", walletToken);
+      if (result.password_created !== true) throw new Error("password_creation_failed");
       if ($("#p1")) $("#p1").value = "";
       if ($("#p2")) $("#p2").value = "";
-      await fetchWalletData();
-      showApp();
+      showScreen("login");
+      await requestChallenge("#login [data-bot]");
+      showMessage("#e2", "تم إنشاء كلمة المرور. أكمل التحقق ثم سجّل الدخول.");
+      return;
     } catch (error) {
       showMessage("#e1", explain(error));
       if (button) button.disabled = false;
