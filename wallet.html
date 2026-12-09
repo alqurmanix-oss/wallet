@@ -122,7 +122,7 @@ main{max-width:1100px;margin:0 auto}
 <body>
 
 <!-- 1) البوابة -->
-<section id="gate" class="scr hide"><div class="card" style="text-align:center">
+<section id="gate" class="scr"><div class="card" style="text-align:center">
 <div class="pulse"><b>🛡️</b></div>
 <div class="logo" style="justify-content:center;margin-bottom:10px"><span class="lg">AQ</span>AQX Vault</div>
 <h1 id="gT"></h1><p class="s" id="gP"></p><p class="s" id="gL" style="font-weight:700;color:var(--v)"></p>
@@ -176,6 +176,16 @@ main{max-width:1100px;margin:0 auto}
 <div id="mroot"></div>
 
 
-<script defer src="wallet-live.js?v=20261209-12"></script>
+<script>
+(()=>{try{
+ const p=new URLSearchParams(location.hash.replace(/^#/,""));
+ const service=p.get("aqx_service_session")||sessionStorage.getItem("aqx_wallet_service_session")||"";
+ const jwt=sessionStorage.getItem("aqx_identity_access_token")||"";
+ if(!/^[A-Za-z0-9_-]{40,200}$/.test(service)&&jwt.split(".").length!==3){
+  location.replace("https://id.alqurmanix.com/dashboard-aqx.html");
+ }
+}catch(_){location.replace("https://id.alqurmanix.com/dashboard-aqx.html");}})();
+</script>
+<script defer src="wallet-live.js?v=20261209-13"></script>
 </body>
 </html>
