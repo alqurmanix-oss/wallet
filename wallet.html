@@ -38,7 +38,7 @@ p.s{color:var(--mut);font-size:14px;line-height:1.9}
 .rules li{padding:7px 10px;border-radius:10px;background:#f0f2ff;transition:.3s}
 .rules li.ok{color:#066b45;background:#e6fff3;box-shadow:0 0 0 1px var(--neon),0 0 14px 1px rgba(25,230,140,.7);text-shadow:0 0 6px rgba(25,230,140,.5)}
 .bot{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px dashed var(--bd);border-radius:16px;padding:10px 14px;margin:14px 0;font-weight:700}
-.bot input{width:80px;padding:8px;border:1.5px solid var(--bd);border-radius:10px;text-align:center;font-size:16px}.bot.ok{border-color:var(--neon);background:#effff8}
+.bot input[type="checkbox"]{flex:0 0 19px;width:19px;height:19px;margin:0;accent-color:var(--v);cursor:pointer}.bot label{cursor:pointer}.bot.ok{border-color:var(--neon);background:#effff8}
 .hp{position:absolute;left:-9999px;opacity:0}
 .err{color:var(--r);font-size:13px;min-height:20px;font-weight:700}
 .pulse{width:96px;height:96px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;font-size:42px;background:conic-gradient(var(--v),var(--a),var(--g),var(--v));animation:sp 3s linear infinite;position:relative}
@@ -133,9 +133,11 @@ main{max-width:1100px;margin:0 auto}
 <section id="create" class="scr hide"><div class="card"><div class="laser"></div>
 <div class="logo"><span class="lg">AQ</span>إنشاء كلمة مرور المحفظة</div>
 <p class="s" style="margin-top:8px">أنشئ كلمة مرور آمنة وخاصة بمحفظتك لحماية الوصول إليها وإدارة عملياتك بثقة.</p>
-<div class="fld"><input id="p1" type="password" placeholder="كلمة مرور المحفظة" autocomplete="new-password" maxlength="64"><button class="eye" type="button" data-eye="p1">👁️</button></div>
+<div class="fld"><input id="p1" type="password" placeholder="كلمة مرور المحفظة" autocomplete="new-password" minlength="8" maxlength="64"><button class="eye" type="button" data-eye="p1">👁️</button></div>
+<div class="bar"><i id="sbar"></i></div>
+<ul class="rules" id="rules"><li data-r="len">٨ أحرف فأكثر</li><li data-r="up">حرف كبير A-Z</li><li data-r="lo">حرف صغير a-z</li><li data-r="nu">رقم 0-9</li><li data-r="sy">رمز خاص !@#</li><li data-r="ns">بدون مسافات</li></ul>
 <div class="bot" data-bot></div>
-<div class="fld"><input id="p2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password" maxlength="64"><button class="eye" type="button" data-eye="p2">👁️</button></div>
+<div class="fld"><input id="p2" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password" minlength="8" maxlength="64"><button class="eye" type="button" data-eye="p2">👁️</button></div>
 <input class="hp" tabindex="-1" autocomplete="off" id="hp1">
 <div class="err" id="e1"></div><button class="btn" id="mk" disabled>إنشاء كلمة السر وتفعيل المحفظة</button>
 </div></section>
@@ -175,6 +177,6 @@ main{max-width:1100px;margin:0 auto}
 <div id="mroot"></div>
 
 
-<script defer src="wallet-live.js?v=20261209-15"></script>
+<script defer src="wallet-live.js?v=20261209-16"></script>
 </body>
 </html>
