@@ -7,7 +7,7 @@ window.AQX_WALLET_LIVE = true;
   const DASHBOARD = "https://id.alqurmanix.com/dashboard-aqx.html";
   const SERVICE_KEY = "aqx_wallet_service_session";
   const $ = (selector) => document.querySelector(selector);
-  let serviceToken = "";
+  let serviceToken = sessionStorage.getItem(SERVICE_KEY) || "";
   let walletToken = sessionStorage.getItem("aqx_wallet_session_token") || "";
   let challenge = null;
   let walletProfile = null;
@@ -18,6 +18,17 @@ window.AQX_WALLET_LIVE = true;
   let walletHistoryUnavailable = false;
   let walletChartUnavailable = false;
   let expiryTimer = 0;
+  // The central dashboard redirects here with a one-time fragment handoff.
+  // Consume it immediately and remove it from the address bar.
+  try {
+    const incomingServiceToken = new URLSearchParams(window.location.hash.slice(1)).get("aqx_service_session") || "";
+    if (/^[A-Za-z0-9_-]{40,64}$/.test(incomingServiceToken)) {
+      serviceToken = incomingServiceToken;
+      sessionStorage.setItem(SERVICE_KEY, serviceToken);
+      window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+    }
+  } catch { /* invalid or unavailable fragment; normal session checks will explain */ }
+
 
   const labels = {
     dep: ["إيداع أموال", "⬇️"],
@@ -101,7 +112,7 @@ window.AQX_WALLET_LIVE = true;
       jwt = identityJwt();
       identitySession = sessionStorage.getItem("aqx_session_token") || "";
     }
-    if (!jwt || !identitySession) {
+    if (!serviceToken && (!jwt || !identitySession)) {
       const error = new Error("aqx_identity_session_required");
       error.status = 401;
       throw error;
@@ -141,8 +152,10 @@ window.AQX_WALLET_LIVE = true;
       headers: {
         "Content-Type": "application/json",
         "apikey": WALLET_KEY,
-        "Authorization": "Bearer " + jwt,
-        "x-aqx-session": identitySession,
+        ...(serviceToken ? { "x-aqx-service-session": serviceToken } : {
+          "Authorization": "Bearer " + jwt,
+          "x-aqx-session": identitySession
+        }),
         ...(walletToken ? { "x-aqx-wallet-session": walletToken } : {})
       },
       body: JSON.stringify({ action: gatewayAction, ...payload }),
