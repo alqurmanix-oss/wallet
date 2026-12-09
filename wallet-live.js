@@ -130,10 +130,10 @@ window.AQX_WALLET_LIVE = true;
       return { ok: true, data: action === "chart" ? { points: [] } : { rate: 0 } };
     } else if (action === "login") {
       gatewayAction = "verify_password";
-      payload = { password: extra.password, captcha_token: extra.captcha_token, device_fingerprint_hash: extra.device_fingerprint_hash };
+      payload = { password: extra.password, device_fingerprint_hash: extra.device_fingerprint_hash };
     } else if (action === "set_password") {
       gatewayAction = "set_password";
-      payload = { argon2id_hash: await createArgon2idHash(extra.password || ""), captcha_token: extra.captcha_token };
+      payload = { argon2id_hash: await createArgon2idHash(extra.password || "") };
     } else if (action === "transfer") {
       gatewayAction = "transfer";
       payload = {
@@ -254,9 +254,6 @@ window.AQX_WALLET_LIVE = true;
       wallet_session_creation_failed: "تعذر إنشاء جلسة المحفظة الآمنة. حاول مرة أخرى.",
       password_policy_or_confirmation_failed: "كلمة المرور يجب أن تكون 8 أحرف على الأقل، وتحتوي على حرف كبير وصغير ورقم ورمز، دون مسافات، مع تطابق التأكيد.",
       bot_check_failed: "تعذر إكمال التحقق الأمني. حاول مرة أخرى.",
-      CAPTCHA_PROVIDER_UNAVAILABLE: "تعذر تشغيل الحماية الأمنية الآن. لم يتم السماح بالدخول دون التحقق.",
-      CAPTCHA_PROVIDER_TIMEOUT: "انتهت مهلة التحقق الأمني. حاول مرة أخرى.",
-      CAPTCHA_TOKEN_EXPIRED: "انتهت صلاحية التحقق الأمني. حاول مرة أخرى.",
       insufficient_wallet_balance: "الرصيد غير كافٍ لإتمام التحويل.",
       invalid_recipient_wallet: "رقم محفظة المستلم غير صحيح. الصيغة المطلوبة AQXW- متبوعة بـ16 حرفًا أو رقمًا.",
       recipient_wallet_unavailable: "محفظة المستلم غير متاحة.",
@@ -270,78 +267,19 @@ window.AQX_WALLET_LIVE = true;
     return map[error.message] || "تعذر إتمام العملية حاليًا. حاول مرة أخرى من لوحة التحكم.";
   }
 
-  let captchaWidgetId = null;
-  let captchaReady = false;
-  let captchaPending = null;
-  let captchaScriptPromise = null;
-
-  async function ensureInvisibleCaptcha() {
-    if (captchaReady && captchaWidgetId !== null) return;
-    if (!window.turnstile) {
-      captchaScriptPromise ||= new Promise((resolve, reject) => {
-        const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
-        if (existing) {
-          existing.addEventListener("load", resolve, { once: true });
-          existing.addEventListener("error", () => reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE")), { once: true });
-          if (window.turnstile) resolve();
-          return;
-        }
-        const script = document.createElement("script");
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&hl=ar";
-        script.async = true; script.defer = true;
-        script.onload = resolve;
-        script.onerror = () => reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE"));
-        document.head.appendChild(script);
-      });
-      await captchaScriptPromise;
-    }
-    if (!window.turnstile) throw new Error("CAPTCHA_PROVIDER_UNAVAILABLE");
-    let host = document.getElementById("aqx-invisible-security-check");
-    if (!host) {
-      host = document.createElement("div");
-      host.id = "aqx-invisible-security-check";
-      host.setAttribute("aria-hidden", "true");
-      host.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
-      document.body.appendChild(host);
-    }
-    captchaWidgetId = window.turnstile.render(host, {
-      sitekey: "0x4AAAAAAF3T0LhduY-AjZNc", size: "invisible", appearance: "interaction-only",
-      callback: (token) => { const p = captchaPending; captchaPending = null; if (p) p.resolve({ captcha_token: token }); },
-      "expired-callback": () => { const p = captchaPending; captchaPending = null; if (p) p.reject(new Error("CAPTCHA_TOKEN_EXPIRED")); },
-      "error-callback": () => { const p = captchaPending; captchaPending = null; if (p) p.reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE")); }
-    });
-    captchaReady = true;
-    ["p1","p2"].forEach(id => $("#" + id)?.addEventListener("input", updateCreateButton));
-    $("#lp")?.addEventListener("input", updateLoginButton);
-    updateCreateButton(); updateLoginButton();
-  }
-
-  async function getCaptchaProof() {
-    await ensureInvisibleCaptcha();
-    if (captchaPending) throw new Error("CAPTCHA_CHECK_ALREADY_RUNNING");
-    try { window.turnstile.reset(captchaWidgetId); } catch {}
-    return await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => { if (!captchaPending) return; captchaPending = null; reject(new Error("CAPTCHA_PROVIDER_TIMEOUT")); }, 20000);
-      captchaPending = {
-        resolve: (proof) => { clearTimeout(timeout); resolve(proof); },
-        reject: (error) => { clearTimeout(timeout); reject(error); }
-      };
-      try { window.turnstile.execute(captchaWidgetId); }
-      catch { clearTimeout(timeout); captchaPending = null; reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE")); }
-    });
-  }
-
   function updateCreateButton() {
     const button = $("#mk"), password = $("#p1")?.value || "", confirm = $("#p2")?.value || "";
     const strong = password.length >= 8 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password) && !/\s/.test(password);
-    if (button) button.disabled = !(captchaReady && strong && password === confirm);
+    if (button) button.disabled = !(strong && password === confirm);
   }
 
   function updateLoginButton() {
     const button = $("#go"), password = $("#lp")?.value || "";
-    if (button) button.disabled = !(captchaReady && password.length >= 8);
+    if (button) button.disabled = password.length < 8;
   }
 
+  ["p1","p2"].forEach(id => $("#" + id)?.addEventListener("input", updateCreateButton));
+  $("#lp")?.addEventListener("input", updateLoginButton);
   async function loadProfile() {
     const data = await api("profile");
     walletProfile = data;
@@ -352,30 +290,21 @@ window.AQX_WALLET_LIVE = true;
     }
     if (data.password_set) {
       showScreen("login");
-      try { await ensureInvisibleCaptcha(); }
-      catch { showMessage("#e2", "تعذر تشغيل الحماية الأمنية. حاول مرة أخرى لاحقًا."); }
+      updateLoginButton();
       return;
     }
     showScreen("create");
-    try { await ensureInvisibleCaptcha(); }
-    catch { showMessage("#e1", "تعذر تشغيل الحماية الأمنية. حاول مرة أخرى لاحقًا."); }
+    updateCreateButton();
   }
 
   async function createPassword() {
     const button = $("#mk");
     try {
-      const proof = await getCaptchaProof();
       const password = $("#p1")?.value || "";
       const confirm = $("#p2")?.value || "";
       if (password.length < 8 || password !== confirm || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password) || /\s/.test(password)) throw new Error("password_policy_or_confirmation_failed");
       if (button) button.disabled = true;
-      const result = await api("set_password", {
-        ...proof,
-        password,
-        confirm_password: confirm,
-        captcha_token: proof.captcha_token,
-        honeypot: $("#hp1")?.value || ""
-      });
+      const result = await api("set_password", { password, confirm_password: confirm });
       if (result.password_created !== true) throw new Error("password_creation_failed");
       if ($("#p1")) $("#p1").value = "";
       if ($("#p2")) $("#p2").value = "";
@@ -384,7 +313,6 @@ window.AQX_WALLET_LIVE = true;
       return;
     } catch (error) {
       showMessage("#e1", explain(error));
-      try { window.turnstile?.reset(captchaWidgetId); } catch {}
       updateCreateButton();
     }
   }
@@ -392,16 +320,10 @@ window.AQX_WALLET_LIVE = true;
   async function loginWallet() {
     const button = $("#go");
     try {
-      const proof = await getCaptchaProof();
       const password = $("#lp")?.value || "";
       if (password.length < 8) throw new Error("invalid_password");
       if (button) button.disabled = true;
-      const result = await api("login", {
-        ...proof,
-        password,
-        captcha_token: proof.captcha_token,
-        honeypot: $("#hp2")?.value || ""
-      });
+      const result = await api("login", { password });
       if (typeof result.wallet_session_token !== "string") throw new Error("wallet_session_creation_failed");
       walletToken = result.wallet_session_token;
       sessionStorage.setItem("aqx_wallet_session_token", walletToken);
@@ -411,7 +333,6 @@ window.AQX_WALLET_LIVE = true;
     } catch (error) {
       showMessage("#e2", explain(error));
       if ($("#lp")) $("#lp").value = "";
-      try { window.turnstile?.reset(captchaWidgetId); } catch {}
       updateLoginButton();
     }
   }
