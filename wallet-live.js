@@ -130,10 +130,10 @@ window.AQX_WALLET_LIVE = true;
       return { ok: true, data: action === "chart" ? { points: [] } : { rate: 0 } };
     } else if (action === "login") {
       gatewayAction = "verify_password";
-      payload = { password: extra.password };
+      payload = { password: extra.password, captcha_token: extra.captcha_token, device_fingerprint_hash: extra.device_fingerprint_hash };
     } else if (action === "set_password") {
       gatewayAction = "set_password";
-      payload = { argon2id_hash: await createArgon2idHash(extra.password || "") };
+      payload = { argon2id_hash: await createArgon2idHash(extra.password || ""), captcha_token: extra.captcha_token };
     } else if (action === "transfer") {
       gatewayAction = "transfer";
       payload = {
@@ -269,43 +269,43 @@ window.AQX_WALLET_LIVE = true;
   }
 
   async function requestChallenge(targetSelector = "#create [data-bot]") {
-    const data = await api("challenge");
-    challenge = { token: data.token, answer: data.answer, issued: Date.now() };
     const host = $(targetSelector);
     const isLogin = targetSelector.startsWith("#login");
     if (!host) throw new Error("challenge_view_missing");
-    host.classList.remove("ok");
-    host.replaceChildren();
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.setAttribute("aria-label", "أنا لست روبوتًا");
-    const label = document.createElement("label");
-    label.textContent = "أنا لست روبوتًا";
-    host.append(input, label);
+    challenge = null; host.classList.remove("ok"); host.replaceChildren();
     const button = isLogin ? $("#go") : $("#mk");
     if (button) button.disabled = true;
-
-    const update = () => {
-      const ready = input.checked && Date.now() - challenge.issued >= 1200;
-      host.classList.toggle("ok", ready);
-      if (isLogin) updateLoginButton();
-      else updateCreateButton();
-    };
-    input.addEventListener("change", update);
-    if (isLogin) {
-      $("#lp")?.addEventListener("input", updateLoginButton);
-      updateLoginButton();
-    } else {
-      ["p1", "p2"].forEach((id) => $("#" + id)?.addEventListener("input", updateCreateButton));
-      updateCreateButton();
+    const base = "https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-identity/v1/security/captcha/";
+    const headers = { "apikey": "sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_", "Content-Type": "application/json" };
+    const response = await fetch(base + "config", { headers, cache: "no-store" });
+    const config = await response.json().catch(() => ({}));
+    const siteKey = config?.captcha?.site_key;
+    if (!response.ok || config?.captcha?.enabled !== true || typeof siteKey !== "string" || !siteKey) throw new Error("CAPTCHA_NOT_CONFIGURED");
+    if (!window.turnstile) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&hl=ar";
+        script.async = true; script.defer = true;
+        script.onload = resolve; script.onerror = () => reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE"));
+        document.head.appendChild(script);
+      });
     }
-    window.setTimeout(update, 1250);
+    if (!window.turnstile) throw new Error("CAPTCHA_PROVIDER_UNAVAILABLE");
+    const widgetId = window.turnstile.render(host, {
+      sitekey: siteKey, theme: "light", language: "ar",
+      callback: (token) => { challenge = { token, issued: Date.now() }; host.classList.add("ok"); if (isLogin) updateLoginButton(); else updateCreateButton(); },
+      "expired-callback": () => { challenge = null; host.classList.remove("ok"); if (isLogin) updateLoginButton(); else updateCreateButton(); },
+      "error-callback": () => { challenge = null; host.classList.remove("ok"); if (button) button.disabled = true; }
+    });
+    host.dataset.turnstileWidget = String(widgetId);
+    if (isLogin) { $("#lp")?.addEventListener("input", updateLoginButton); updateLoginButton(); }
+    else { ["p1","p2"].forEach(id => $("#"+id)?.addEventListener("input", updateCreateButton)); updateCreateButton(); }
   }
 
   function updateCreateButton() {
     const button = $("#mk");
     const host = $("#create [data-bot]");
-    const verified = host?.querySelector('input[type="checkbox"]')?.checked === true;
+    const verified = Boolean(challenge?.token);
     const password = $("#p1")?.value || "";
     const confirm = $("#p2")?.value || "";
     const strong = password.length >= 8 &&
@@ -314,7 +314,7 @@ window.AQX_WALLET_LIVE = true;
       /[0-9]/.test(password) &&
       /[^A-Za-z0-9]/.test(password) &&
       !/\s/.test(password);
-    const challengeReady = Boolean(challenge && verified && Date.now() - challenge.issued >= 1200);
+    const challengeReady = Boolean(challenge?.token && verified);
     if (button) button.disabled = !(strong && password === confirm && challengeReady);
   }
 
@@ -329,11 +329,10 @@ window.AQX_WALLET_LIVE = true;
 
   function readChallenge(targetSelector = "#create [data-bot]") {
     const host = $(targetSelector);
-    const input = host?.querySelector('input[type="checkbox"]');
-    if (!challenge || !input?.checked || Date.now() - challenge.issued < 1200) {
+    if (!challenge?.token) {
       throw new Error("bot_check_failed");
     }
-    return { challenge_token: challenge.token, challenge_answer: challenge.answer };
+    return { captcha_token: challenge.token };
   }
 
   async function loadProfile() {
@@ -365,6 +364,7 @@ window.AQX_WALLET_LIVE = true;
         ...proof,
         password,
         confirm_password: confirm,
+        captcha_token: proof.captcha_token,
         honeypot: $("#hp1")?.value || ""
       });
       if (result.password_created !== true || typeof result.wallet_session_token !== "string") {
@@ -393,6 +393,7 @@ window.AQX_WALLET_LIVE = true;
       const result = await api("login", {
         ...proof,
         password,
+        captcha_token: proof.captcha_token,
         honeypot: $("#hp2")?.value || ""
       });
       if (typeof result.wallet_session_token !== "string") throw new Error("wallet_session_creation_failed");
@@ -765,6 +766,27 @@ window.AQX_WALLET_LIVE = true;
     });
   }
 
+  function installPasswordControls() {
+    document.querySelectorAll("[data-eye]").forEach((eye) => eye.addEventListener("click", () => {
+      const input = $("#" + eye.dataset.eye);
+      if (!input) return;
+      input.type = input.type === "password" ? "text" : "password";
+      eye.textContent = input.type === "password" ? "👁️" : "🙈";
+      eye.setAttribute("aria-label", input.type === "password" ? "إظهار كلمة المرور" : "إخفاء كلمة المرور");
+    }));
+    $("#p1")?.addEventListener("input", () => {
+      const value = $("#p1").value;
+      const checks = { len:value.length>=8, up:/[A-Z]/.test(value), lo:/[a-z]/.test(value), nu:/[0-9]/.test(value), sy:/[^A-Za-z0-9]/.test(value), ns:!/\\s/.test(value) };
+      Object.entries(checks).forEach(([key,ok]) => {
+        const item = document.querySelector('[data-r="' + key + '"]');
+        if (item) item.classList.toggle("ok", ok);
+      });
+      const score = Object.values(checks).filter(Boolean).length, bar = $("#sbar");
+      if (bar) { bar.style.width=(score/6*100)+"%"; bar.style.background=score===6?"var(--neon)":"var(--r)"; bar.style.boxShadow=score===6?"0 0 12px var(--neon)":"none"; }
+      updateCreateButton();
+    });
+  }
+
   function installActions() {
     document.addEventListener("click", (event) => {
       const action = event.target.closest("[data-tx]");
@@ -881,6 +903,7 @@ window.AQX_WALLET_LIVE = true;
     }
 
     installActions();
+    installPasswordControls();
     try {
       await loadProfile();
       if ($("#mk")) $("#mk").onclick = createPassword;
