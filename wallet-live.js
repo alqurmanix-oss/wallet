@@ -715,6 +715,26 @@ window.AQX_WALLET_LIVE = true;
   }
 
   function installActions() {
+    const sidebar = $("#sd");
+    const sidebarOverlay = $("#ov");
+    const menuButton = $("#mn");
+    const setSidebarOpen = (open) => {
+      sidebar?.classList.toggle("on", open);
+      sidebarOverlay?.classList.toggle("on", open);
+      menuButton?.setAttribute("aria-expanded", String(open));
+    };
+    menuButton?.addEventListener("click", (event) => {
+      event.preventDefault();
+      setSidebarOpen(!sidebar?.classList.contains("on"));
+    });
+    sidebarOverlay?.addEventListener("click", () => setSidebarOpen(false));
+    sidebar?.addEventListener("click", (event) => {
+      if (event.target.closest("#nav .ni, .back")) setSidebarOpen(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    });
+
     document.addEventListener("click", (event) => {
       const action = event.target.closest("[data-tx]");
       if (!action) return;
