@@ -38,7 +38,7 @@ window.AQX_WALLET_LIVE = true;
   };
 
   function showScreen(id) {
-    ["gate", "create", "login", "app"].forEach((name) => {
+    ["create", "login", "app"].forEach((name) => {
       const node = document.getElementById(name);
       if (node) node.classList.toggle("hide", name !== id);
     });
@@ -284,8 +284,8 @@ window.AQX_WALLET_LIVE = true;
     const data = await api("profile");
     walletProfile = data;
     if (!data.wallet_exists || data.wallet_status !== "active") {
-      showScreen("gate");
-      showMessage("#gP", "المحفظة غير موجودة أو غير مفعلة لهذا الحساب. إنشاء المحفظة يتم تلقائيًا مع إنشاء حساب AQX.");
+      showScreen("create");
+      showMessage("#e1", "المحفظة غير موجودة أو غير مفعلة لهذا الحساب. ارجع إلى لوحة AQX.");
       return;
     }
     if (data.password_set) {
@@ -840,8 +840,8 @@ window.AQX_WALLET_LIVE = true;
         goDashboard();
         return;
       }
-      showScreen("gate");
-      showMessage("#gP", explain(error));
+      showScreen("create");
+      showMessage("#e1", explain(error));
     }
   }
 
@@ -850,7 +850,7 @@ window.AQX_WALLET_LIVE = true;
       goDashboard();
       return;
     }
-    showScreen("gate");
-    showMessage("#gP", explain(error));
+    showScreen("create");
+    showMessage("#e1", explain(error));
   });
 })();
