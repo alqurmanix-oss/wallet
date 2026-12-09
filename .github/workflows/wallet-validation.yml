@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [integration/unified-wallet-gateway]
+    branches: [main, integration/unified-wallet-gateway]
 
 permissions:
   contents: read
@@ -29,7 +29,10 @@ jobs:
           import { readFileSync } from 'node:fs';
           const live = readFileSync('wallet-live.js', 'utf8');
           const ui = readFileSync('wallet-ui.js', 'utf8');
+          const html = readFileSync('wallet.html', 'utf8');
           const required = [
+            ['live session client is loaded by wallet page', /wallet-live\\.js\\?v=/.test(html)],
+            ['wallet CSP permits gateway and identity APIs', /connect-src[^;]*mdruncdwyinpokevymgf\\.supabase\\.co/.test(html) && /connect-src[^;]*fkiokwwztbyztleeuwks\\.supabase\\.co/.test(html)],
             ['gateway endpoint', /functions\/v1\/aqx-wallet-gateway/.test(live)],
             ['Identity bearer token', /Authorization["']?\s*:\s*["']Bearer\s*["']\s*\+\s*jwt/.test(live)],
             ['AQX Identity session header', /["']x-aqx-session["']\s*:\s*identitySession/.test(live)],
