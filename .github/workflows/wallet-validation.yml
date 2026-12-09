@@ -39,6 +39,11 @@ jobs:
             ['statement action', /aqxGateway\(["']statement["']/.test(ui) && /gatewayAction = ["']statement["']/.test(live)],
             ['UI gateway integration', /aqx-wallet-gateway/.test(ui)],
             ['no legacy wallet access token', !/aqx_wallet_access_token/.test(live + ui)],
+            ['unknown live balance stays unknown', /s\.available_balance == null \? null : Number\(s\.available_balance\)/.test(live)],
+            ['unknown UI balance stays unknown', /s\.available_balance==null\?null:Number\(s\.available_balance\)/.test(ui)],
+            ['unknown pending amount is not rendered as zero', /metrics\.pending == null \? "—"/.test(live)],
+            ['unknown transaction totals stay unknown', /metrics: \{ transactions: null, pending: null, deposits: null, withdrawals: null \}/.test(live) && /transactions:null,pending:null,deposits:null,withdrawals:null/.test(ui)],
+            ['no fallback-to-zero for live balance', !/Number\(s\.available_balance\s*\|\|\s*0\)/.test(live + ui)],
           ];
           const failed = required.filter(([, ok]) => !ok);
           for (const [name, ok] of required) console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);
