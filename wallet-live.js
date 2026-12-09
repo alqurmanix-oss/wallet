@@ -253,8 +253,8 @@ window.AQX_WALLET_LIVE = true;
       temporarily_locked: "تم إيقاف محاولات الدخول مؤقتًا بعد تكرار كلمات مرور غير صحيحة. حاول بعد 15 دقيقة.",
       wallet_session_expired: "انتهت جلسة المحفظة بعد 10 دقائق من عدم النشاط. سجّل الدخول مجددًا.",
       wallet_session_creation_failed: "تعذر إنشاء جلسة المحفظة الآمنة. حاول مرة أخرى.",
-      password_policy_or_confirmation_failed: "كلمة المرور يجب أن تكون 12 حرفًا على الأقل، وتحتوي على حرف كبير وصغير ورقم ورمز، مع تطابق التأكيد.",
-      bot_check_failed: "إجابة اختبار الحماية غير صحيحة أو انتهت صلاحيته.",
+      password_policy_or_confirmation_failed: "كلمة المرور يجب أن تكون 8 أحرف على الأقل، وتحتوي على حرف كبير وصغير ورقم ورمز، دون مسافات، مع تطابق التأكيد.",
+      bot_check_failed: "يرجى تأكيد أنك لست روبوتًا.",
       insufficient_wallet_balance: "الرصيد غير كافٍ لإتمام التحويل.",
       invalid_recipient_wallet: "رقم محفظة المستلم غير صحيح. الصيغة المطلوبة AQXW- متبوعة بـ16 حرفًا أو رقمًا.",
       recipient_wallet_unavailable: "محفظة المستلم غير متاحة.",
@@ -276,25 +276,22 @@ window.AQX_WALLET_LIVE = true;
     if (!host) throw new Error("challenge_view_missing");
     host.classList.remove("ok");
     host.replaceChildren();
-    const label = document.createElement("span");
-    label.textContent = data.question;
     const input = document.createElement("input");
-    input.type = "text";
-    input.inputMode = "numeric";
-    input.maxLength = 2;
-    input.autocomplete = "off";
-    input.setAttribute("aria-label", "إجابة اختبار الحماية");
-    host.append(label, input);
+    input.type = "checkbox";
+    input.setAttribute("aria-label", "أنا لست روبوتًا");
+    const label = document.createElement("label");
+    label.textContent = "أنا لست روبوتًا";
+    host.append(input, label);
     const button = isLogin ? $("#go") : $("#mk");
     if (button) button.disabled = true;
 
     const update = () => {
-      const ready = input.value.trim().length > 0 && Date.now() - challenge.issued >= 1200;
+      const ready = input.checked && Date.now() - challenge.issued >= 1200;
       host.classList.toggle("ok", ready);
       if (isLogin) updateLoginButton();
       else updateCreateButton();
     };
-    input.addEventListener("input", update);
+    input.addEventListener("change", update);
     if (isLogin) {
       $("#lp")?.addEventListener("input", updateLoginButton);
       updateLoginButton();
@@ -308,35 +305,35 @@ window.AQX_WALLET_LIVE = true;
   function updateCreateButton() {
     const button = $("#mk");
     const host = $("#create [data-bot]");
-    const answer = host?.querySelector("input")?.value.trim() || "";
+    const verified = host?.querySelector('input[type="checkbox"]')?.checked === true;
     const password = $("#p1")?.value || "";
     const confirm = $("#p2")?.value || "";
-    const strong = password.length >= 12 &&
+    const strong = password.length >= 8 &&
       /[a-z]/.test(password) &&
       /[A-Z]/.test(password) &&
       /[0-9]/.test(password) &&
       /[^A-Za-z0-9]/.test(password) &&
       !/\s/.test(password);
-    const challengeReady = Boolean(challenge && answer && Date.now() - challenge.issued >= 1200);
+    const challengeReady = Boolean(challenge && verified && Date.now() - challenge.issued >= 1200);
     if (button) button.disabled = !(strong && password === confirm && challengeReady);
   }
 
   function updateLoginButton() {
     const button = $("#go");
     const host = $("#login [data-bot]");
-    const answer = host?.querySelector("input")?.value.trim() || "";
+    const verified = host?.querySelector('input[type="checkbox"]')?.checked === true;
     const password = $("#lp")?.value || "";
-    const challengeReady = Boolean(challenge && answer && Date.now() - challenge.issued >= 1200);
-    if (button) button.disabled = !(password.length >= 12 && challengeReady);
+    const challengeReady = Boolean(challenge && verified && Date.now() - challenge.issued >= 1200);
+    if (button) button.disabled = !(password.length >= 8 && challengeReady);
   }
 
   function readChallenge(targetSelector = "#create [data-bot]") {
     const host = $(targetSelector);
-    const input = host?.querySelector("input");
-    if (!challenge || !input || !input.value.trim() ||
-        Date.now() - challenge.issued < 1200 ||
-        input.value.trim() !== challenge.answer) throw new Error("bot_check_failed");
-    return { challenge_token: challenge.token, challenge_answer: input.value.trim() };
+    const input = host?.querySelector('input[type="checkbox"]');
+    if (!challenge || !input?.checked || Date.now() - challenge.issued < 1200) {
+      throw new Error("bot_check_failed");
+    }
+    return { challenge_token: challenge.token, challenge_answer: challenge.answer };
   }
 
   async function loadProfile() {
@@ -362,7 +359,7 @@ window.AQX_WALLET_LIVE = true;
       const proof = readChallenge("#create [data-bot]");
       const password = $("#p1")?.value || "";
       const confirm = $("#p2")?.value || "";
-      if (password.length < 12 || password !== confirm) throw new Error("password_policy_or_confirmation_failed");
+      if (password.length < 8 || password !== confirm || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password) || /\s/.test(password)) throw new Error("password_policy_or_confirmation_failed");
       if (button) button.disabled = true;
       const result = await api("set_password", {
         ...proof,
@@ -391,7 +388,7 @@ window.AQX_WALLET_LIVE = true;
     try {
       const proof = readChallenge("#login [data-bot]");
       const password = $("#lp")?.value || "";
-      if (password.length < 12) throw new Error("invalid_password");
+      if (password.length < 8) throw new Error("invalid_password");
       if (button) button.disabled = true;
       const result = await api("login", {
         ...proof,
