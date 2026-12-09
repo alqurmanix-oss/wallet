@@ -267,74 +267,76 @@ window.AQX_WALLET_LIVE = true;
     return map[error.message] || "تعذر إتمام العملية حاليًا. حاول مرة أخرى من لوحة التحكم.";
   }
 
-  async function requestChallenge(targetSelector = "#create [data-bot]") {
-    const host = $(targetSelector);
-    const isLogin = targetSelector.startsWith("#login");
-    if (!host) throw new Error("challenge_view_missing");
-    challenge = null; host.classList.remove("ok"); host.replaceChildren();
-    const button = isLogin ? $("#go") : $("#mk");
-    if (button) button.disabled = true;
-    // Reuse AQX Identity's configured public Turnstile key.
-    const siteKey = "0x4AAAAAAF3T0LhduY-AjZNc";
-    host.style.display = "block";
-    host.style.width = "100%";
-    host.style.minHeight = "65px";
+  let captchaWidgetId = null;
+  let captchaReady = false;
+  let captchaPending = null;
+  let captchaScriptPromise = null;
+
+  async function ensureInvisibleCaptcha() {
+    if (captchaReady && captchaWidgetId !== null) return;
     if (!window.turnstile) {
-      await new Promise((resolve, reject) => {
+      captchaScriptPromise ||= new Promise((resolve, reject) => {
+        const existing = document.querySelector('script[src*="challenges.cloudflare.com/turnstile"]');
+        if (existing) {
+          existing.addEventListener("load", resolve, { once: true });
+          existing.addEventListener("error", () => reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE")), { once: true });
+          if (window.turnstile) resolve();
+          return;
+        }
         const script = document.createElement("script");
         script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&hl=ar";
         script.async = true; script.defer = true;
-        script.onload = resolve; script.onerror = () => reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE"));
+        script.onload = resolve;
+        script.onerror = () => reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE"));
         document.head.appendChild(script);
       });
+      await captchaScriptPromise;
     }
     if (!window.turnstile) throw new Error("CAPTCHA_PROVIDER_UNAVAILABLE");
-    const widgetId = window.turnstile.render(host, {
-      sitekey: siteKey, theme: "light", size: "flexible",
-      callback: (token) => { challenge = { token, issued: Date.now() }; host.classList.add("ok"); if (isLogin) updateLoginButton(); else updateCreateButton(); },
-      "expired-callback": () => { challenge = null; host.classList.remove("ok"); if (isLogin) updateLoginButton(); else updateCreateButton(); },
-      "error-callback": () => {
-        challenge = null; host.classList.remove("ok");
-        if (button) button.disabled = true;
-        showMessage(isLogin ? "#e2" : "#e1", "تعذر تحميل التحقق الأمني. حدّث الصفحة وحاول مرة أخرى.");
-      }
+    let host = document.getElementById("aqx-invisible-security-check");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "aqx-invisible-security-check";
+      host.setAttribute("aria-hidden", "true");
+      host.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none";
+      document.body.appendChild(host);
+    }
+    captchaWidgetId = window.turnstile.render(host, {
+      sitekey: "0x4AAAAAAF3T0LhduY-AjZNc", size: "invisible", appearance: "interaction-only",
+      callback: (token) => { const p = captchaPending; captchaPending = null; if (p) p.resolve({ captcha_token: token }); },
+      "expired-callback": () => { const p = captchaPending; captchaPending = null; if (p) p.reject(new Error("CAPTCHA_TOKEN_EXPIRED")); },
+      "error-callback": () => { const p = captchaPending; captchaPending = null; if (p) p.reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE")); }
     });
-    host.dataset.turnstileWidget = String(widgetId);
-    if (isLogin) { $("#lp")?.addEventListener("input", updateLoginButton); updateLoginButton(); }
-    else { ["p1","p2"].forEach(id => $("#"+id)?.addEventListener("input", updateCreateButton)); updateCreateButton(); }
+    captchaReady = true;
+    ["p1","p2"].forEach(id => $("#" + id)?.addEventListener("input", updateCreateButton));
+    $("#lp")?.addEventListener("input", updateLoginButton);
+    updateCreateButton(); updateLoginButton();
+  }
+
+  async function getCaptchaProof() {
+    await ensureInvisibleCaptcha();
+    if (captchaPending) throw new Error("CAPTCHA_CHECK_ALREADY_RUNNING");
+    try { window.turnstile.reset(captchaWidgetId); } catch {}
+    return await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => { if (!captchaPending) return; captchaPending = null; reject(new Error("CAPTCHA_PROVIDER_TIMEOUT")); }, 20000);
+      captchaPending = {
+        resolve: (proof) => { clearTimeout(timeout); resolve(proof); },
+        reject: (error) => { clearTimeout(timeout); reject(error); }
+      };
+      try { window.turnstile.execute(captchaWidgetId); }
+      catch { clearTimeout(timeout); captchaPending = null; reject(new Error("CAPTCHA_PROVIDER_UNAVAILABLE")); }
+    });
   }
 
   function updateCreateButton() {
-    const button = $("#mk");
-    const host = $("#create [data-bot]");
-    const verified = Boolean(challenge?.token);
-    const password = $("#p1")?.value || "";
-    const confirm = $("#p2")?.value || "";
-    const strong = password.length >= 8 &&
-      /[a-z]/.test(password) &&
-      /[A-Z]/.test(password) &&
-      /[0-9]/.test(password) &&
-      /[^A-Za-z0-9]/.test(password) &&
-      !/\s/.test(password);
-    const challengeReady = Boolean(challenge?.token && verified);
-    if (button) button.disabled = !(strong && password === confirm && challengeReady);
+    const button = $("#mk"), password = $("#p1")?.value || "", confirm = $("#p2")?.value || "";
+    const strong = password.length >= 8 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password) && !/\s/.test(password);
+    if (button) button.disabled = !(captchaReady && strong && password === confirm);
   }
 
   function updateLoginButton() {
-    const button = $("#go");
-    const host = $("#login [data-bot]");
-    const verified = Boolean(challenge?.token);
-    const password = $("#lp")?.value || "";
-    const challengeReady = Boolean(challenge?.token && verified);
-    if (button) button.disabled = !(password.length >= 8 && challengeReady);
-  }
-
-  function readChallenge(targetSelector = "#create [data-bot]") {
-    const host = $(targetSelector);
-    if (!challenge?.token) {
-      throw new Error("bot_check_failed");
-    }
-    return { captcha_token: challenge.token };
+    const button = $("#go"), password = $("#lp")?.value || "";
+    if (button) button.disabled = !(captchaReady && password.length >= 8);
   }
 
   async function loadProfile() {
@@ -347,19 +349,19 @@ window.AQX_WALLET_LIVE = true;
     }
     if (data.password_set) {
       showScreen("login");
-      try { await requestChallenge("#login [data-bot]"); }
-      catch { showMessage("#e2", "تعذر تحميل مربع التحقق الأمني. أعد تحميل الصفحة."); }
+      try { await ensureInvisibleCaptcha(); }
+      catch { showMessage("#e2", "تعذر تشغيل الحماية الأمنية. حاول مرة أخرى لاحقًا."); }
       return;
     }
     showScreen("create");
-    try { await requestChallenge("#create [data-bot]"); }
-    catch { showMessage("#e1", "تعذر تحميل مربع التحقق الأمني. أعد تحميل الصفحة."); }
+    try { await ensureInvisibleCaptcha(); }
+    catch { showMessage("#e1", "تعذر تشغيل الحماية الأمنية. حاول مرة أخرى لاحقًا."); }
   }
 
   async function createPassword() {
     const button = $("#mk");
     try {
-      const proof = readChallenge("#create [data-bot]");
+      const proof = await getCaptchaProof();
       const password = $("#p1")?.value || "";
       const confirm = $("#p2")?.value || "";
       if (password.length < 8 || password !== confirm || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password) || /\s/.test(password)) throw new Error("password_policy_or_confirmation_failed");
@@ -375,20 +377,19 @@ window.AQX_WALLET_LIVE = true;
       if ($("#p1")) $("#p1").value = "";
       if ($("#p2")) $("#p2").value = "";
       showScreen("login");
-      await requestChallenge("#login [data-bot]");
-      showMessage("#e2", "تم إنشاء كلمة المرور. أكمل التحقق ثم سجّل الدخول.");
+      showMessage("#e2", "تم إنشاء كلمة المرور. يمكنك تسجيل الدخول الآن.");
       return;
     } catch (error) {
       showMessage("#e1", explain(error));
       if (button) button.disabled = false;
-      try { await requestChallenge("#create [data-bot]"); } catch {}
+      try { window.turnstile?.reset(captchaWidgetId); } catch {}
     }
   }
 
   async function loginWallet() {
     const button = $("#go");
     try {
-      const proof = readChallenge("#login [data-bot]");
+      const proof = await getCaptchaProof();
       const password = $("#lp")?.value || "";
       if (password.length < 8) throw new Error("invalid_password");
       if (button) button.disabled = true;
@@ -408,7 +409,7 @@ window.AQX_WALLET_LIVE = true;
       showMessage("#e2", explain(error));
       if ($("#lp")) $("#lp").value = "";
       if (button) button.disabled = false;
-      try { await requestChallenge("#login [data-bot]"); } catch {}
+      try { window.turnstile?.reset(captchaWidgetId); } catch {}
     }
   }
 
