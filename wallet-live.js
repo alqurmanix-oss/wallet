@@ -773,7 +773,7 @@ window.AQX_WALLET_LIVE = true;
     }));
     $("#p1")?.addEventListener("input", () => {
       const value = $("#p1").value;
-      const checks = { len:value.length>=8, up:/[A-Z]/.test(value), lo:/[a-z]/.test(value), nu:/[0-9]/.test(value), sy:/[^A-Za-z0-9]/.test(value), ns:!/\\s/.test(value) };
+      const checks = { len:value.length>=8, up:/[A-Z]/.test(value), lo:/[a-z]/.test(value), nu:/[0-9]/.test(value), sy:/[^A-Za-z0-9]/.test(value), ns:!/\s/.test(value) };
       Object.entries(checks).forEach(([key,ok]) => {
         const item = document.querySelector('[data-r="' + key + '"]');
         if (item) item.classList.toggle("ok", ok);
