@@ -868,6 +868,16 @@ window.AQX_WALLET_LIVE = true;
       serviceToken = sessionStorage.getItem(SERVICE_KEY) || "";
     }
 
+    // A popup opened by the AQX dashboard receives its identity session
+    // through the authenticated postMessage handoff. Wait for that handoff
+    // before deciding that the visitor has no valid session.
+    if (window.opener && (!identityJwt() || !sessionStorage.getItem("aqx_session_token"))) {
+      await Promise.race([
+        identityHandoffReady,
+        new Promise(resolve => setTimeout(resolve, 8000))
+      ]);
+    }
+
     if (serviceToken.length < 40 && !identityJwt()) {
       goDashboard();
       return;
