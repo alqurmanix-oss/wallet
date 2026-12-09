@@ -589,6 +589,7 @@ window.AQX_WALLET_LIVE = true;
   let walletTouchBusy = false;
   async function touchWalletSession() {
     resetWalletIdleTimer();
+    if (!walletToken) return;
     if (walletTouchBusy || Date.now() - lastWalletTouch < 4 * 60 * 1000) return;
     walletTouchBusy = true;
     try {
