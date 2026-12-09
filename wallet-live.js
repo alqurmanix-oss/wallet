@@ -192,8 +192,6 @@ window.AQX_WALLET_LIVE = true;
     }
     if (action === "summary") {
       const s = result.data || {};
-      const history = await api("history", { limit: 50 });
-      const rows = Array.isArray(history.data) ? history.data : [];
       return {
         ok: true,
         data: {
@@ -874,7 +872,8 @@ window.AQX_WALLET_LIVE = true;
         await Promise.race([identityHandoffReady, new Promise(resolve => setTimeout(resolve, 8000))]);
       }
       if (!identityJwt()) {
-        goDashboard();
+        showScreen("gate");
+        showMessage("#gP", "افتح المحفظة من لوحة AQX بعد تسجيل الدخول.");
         return;
       }
     }
@@ -885,10 +884,6 @@ window.AQX_WALLET_LIVE = true;
       if ($("#mk")) $("#mk").onclick = createPassword;
       if ($("#go")) $("#go").onclick = loginWallet;
     } catch (error) {
-      if (error.status === 401 || error.message === "aqx_identity_session_invalid") {
-        goDashboard();
-        return;
-      }
       showScreen("gate");
       showMessage("#gP", explain(error));
     }
