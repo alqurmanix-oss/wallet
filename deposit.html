@@ -78,7 +78,7 @@ const $=s=>document.querySelector(s),$=s=>[...document.querySelectorAll(s)],L=lo
 const WALLET_API='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway';
 const WALLET_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
 const DEPOSIT_CONFIG_API='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-deposit-config';
-async function walletRequest(action){
+async function walletRequest(action,extra={}){
  const serviceToken=sessionStorage.getItem('aqx_wallet_service_session')||'';
  const jwt=sessionStorage.getItem('aqx_identity_access_token')||'';
  const identitySession=sessionStorage.getItem('aqx_session_token')||'';
@@ -88,7 +88,7 @@ async function walletRequest(action){
  if(serviceToken)headers['x-aqx-service-session']=serviceToken;
  else{headers.Authorization='Bearer '+jwt;headers['x-aqx-session']=identitySession}
  if(walletToken)headers['x-aqx-wallet-session']=walletToken;
- const response=await fetch(WALLET_API,{method:'POST',headers,body:JSON.stringify({action}),cache:'no-store',credentials:'omit'});
+ const response=await fetch(WALLET_API,{method:'POST',headers,body:JSON.stringify({action,...extra}),cache:'no-store',credentials:'omit'});
  const data=await response.json().catch(()=>({}));
  if(!response.ok||data.ok!==true)throw new Error(data.error||'WALLET_BACKEND_UNAVAILABLE');
  return data.data;
@@ -126,14 +126,14 @@ addEventListener('offline',()=>{});
 /* ===== محرك المحفظة المتصل بالخلفية ===== */
 const ENGINE={
  async min(id){return M.find(m=>m[0]===id)[6]},
- async rate(){return 48.6},
+ async rate(){const data=await walletRequest('deposit_fx_quote');const rate=Number(data?.rate);if(!Number.isFinite(rate)||rate<=0)throw new Error('DEPOSIT_FX_RATE_UNAVAILABLE');return rate},
  async confirm(p){
   if(p.id!=='vodafone')return{ok:false,pending:true};
-  const before=bal;
-  try{const after=await refreshWalletBalance();const credited=after-before;
-   if(before!==null&&credited>=p.amount-0.01)return{ok:true,verified:true};
-   return{ok:false,pending:true};
-  }catch{return{ok:false,pending:true}}
+  try{const result=await walletRequest('vodafone_cash_deposit',{sender_phone:p.from,amount_usd:p.amount});
+   const balance=Number(result?.available_balance),credited=Number(result?.amount);
+   if(!Number.isFinite(balance)||!Number.isFinite(credited)||credited<=0)return{ok:false,pending:true};
+   bal=balance;rb();return{ok:true,verified:true,amount:credited,balance,transaction_id:result.transaction_id};
+  }catch(error){return{ok:false,pending:true,error:error.message}}
  },
  async complaint(){return{ok:false}}
 };
@@ -183,8 +183,8 @@ async function open(m){const id=m[0],min=await ENGINE.min(id),rate=await ENGINE.
   bx.querySelector('#bk').onclick=home;bx.querySelector('#cf').onclick=async()=>{const fr=bx.querySelector('#fr').value.trim(),a=+bx.querySelector('#am2').value,er=bx.querySelector('#er');if(fr.length<5)return er.textContent='أدخل بيانات الحساب المحوَّل منه';if(!(a>=min))return er.textContent='المبلغ أقل من الحد الأدنى '+usd(min);
    put(`<div class="res"><div class="spin"></div><h2>جارٍ التحقق من عمليتك…</h2><p>نراجع وصول التحويل، لا تغلق النافذة.</p></div>`);beep(500,.2);
    const r=await ENGINE.confirm({id,from:fr,amount:a,min,tx:(bx.querySelector('#tx')||{}).value});
-   if(r.ok)okV(a);else bad(fr,a)}};
- const okV=a=>{bal+=a;L.aqx_bal=bal;rb();chime();say('تم الإيداع بنجاح، وأُضيف '+Math.round(a)+' دولار إلى رصيدك');put(`<div class="res" id="rs"><div class="neon"><svg width="80" height="80" viewBox="0 0 80 80"><path d="M16 42 L34 58 L64 22"/></svg></div><h1 style="color:#0a9d6a;text-shadow:0 0 18px rgba(25,230,140,.6)">تم الإيداع بنجاح</h1><p>أُضيف <b>${usd(a)}</b> إلى محفظتك<br>رصيدك الحالي: <b>${usd(bal)}</b></p></div>`);setTimeout(()=>{bx.firstElementChild.classList.add('fade');setTimeout(()=>v.remove(),1000)},4200)};
+   if(r.ok)okV(r.amount||a);else bad(fr,a)}};
+ const okV=a=>{rb();chime();say('تم الإيداع بنجاح، وأُضيف '+Math.round(a)+' دولار إلى رصيدك');put(`<div class="res" id="rs"><div class="neon"><svg width="80" height="80" viewBox="0 0 80 80"><path d="M16 42 L34 58 L64 22"/></svg></div><h1 style="color:#0a9d6a;text-shadow:0 0 18px rgba(25,230,140,.6)">تم الإيداع بنجاح</h1><p>أُضيف <b>${usd(a)}</b> إلى محفظتك<br>رصيدك الحالي: <b>${usd(bal)}</b></p></div>`);setTimeout(()=>{bx.firstElementChild.classList.add('fade');setTimeout(()=>v.remove(),1000)},4200)};
  const bad=(fr,a)=>{beep(200,.5,'sawtooth',.1);say('لم يظهر إيداع موثق في رصيدك بعد');put(`<div class="res"><div class="nof">⏳</div><h1>التحويل قيد المطابقة</h1><p>لم يصل إلى محرك المحفظة إثبات إيداع موثق حتى الآن. لم نضف أي رصيد ولم نغيّر رصيدك. سيظهر الإيداع بعد مطابقته من سجل فودافون كاش.</p></div><button class="btn" id="rt">تحديث حالة الإيداع</button><button class="btn gl" data-x>إغلاق</button>`);bx.querySelector('#rt').onclick=async()=>{try{await refreshWalletBalance();bad(fr,a)}catch{bad(fr,a)}}};
  const comp=(fr,a)=>{let img='';put(`<h3>📨 تظلّم على عملية إيداع</h3><div class="fm"><label>${KL[m[8]]}</label><input id="c1" value="${fr||''}" style="direction:ltr"><label>المبلغ المحوَّل (دولار)</label><input id="c2" type="number" value="${a||''}"><label>رقم العملية / المرجع</label><input id="c3" style="direction:ltr"><label>رقم التواصل معك</label><input id="c4" inputmode="tel" placeholder="+20…" style="direction:ltr"><label>صورة إثبات التحويل</label><label class="pn" id="up2" style="display:grid;place-items:center;height:130px;cursor:pointer;border-style:dashed;font-size:46px;color:var(--c);margin:0;font-weight:400">+<input type="file" accept="image/*" id="fi" hidden></label><div class="err" id="er"></div></div><button class="btn" id="sd">إرسال التظلّم</button><button class="btn gl" id="bk">رجوع</button>`);
   bx.querySelector('#bk').onclick=home;bx.querySelector('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>5e6)return bx.querySelector('#er').textContent='الحد الأقصى للصورة 5MB';const r=new FileReader();r.onload=()=>{img=r.result;bx.querySelector('#up2').innerHTML=`<img src="${img}" style="max-height:120px;max-width:100%;border-radius:12px">`;beep(900,.1)};r.readAsDataURL(f)};
