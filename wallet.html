@@ -247,7 +247,7 @@ const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
 const TC={'Africa/Cairo':'EGP','Asia/Riyadh':'SAR','Asia/Dubai':'AED','Asia/Kuwait':'KWD','Asia/Qatar':'QAR','Europe/London':'GBP','Europe/Paris':'EUR','Europe/Berlin':'EUR','Europe/Rome':'EUR','Europe/Madrid':'EUR','Asia/Baghdad':'IQD','Africa/Casablanca':'MAD','Africa/Tunis':'TND','Asia/Amman':'JOD','Europe/Istanbul':'TRY','Asia/Kolkata':'INR'};
 const RATE={USD:1,EGP:48.6,SAR:3.75,AED:3.67,KWD:.307,QAR:3.64,GBP:.78,EUR:.92,IQD:1310,MAD:9.9,TND:3.1,JOD:.71,TRY:34.5,INR:84};
 const CUR=TC[TZ]||'USD';
-let bal=0,liveBalanceReady=false,lockI,adT=[],hid=false,netM,offT,blocked=false,ntx=48;
+let bal=0,liveBalanceReady=false,balanceRefreshTimer=0,lockI,adT=[],hid=false,netM,offT,blocked=false,ntx=48;
 const fD=(o,t)=>new Date(Date.now()-o*864e5).toLocaleDateString('en-CA')+' '+t;
 let TX=[['dep',100,fD(0,'07:50')],['wd',-50,fD(1,'19:20')],['rw',5,fD(2,'14:15')],['tr',-25,fD(3,'11:30')]];
 const TY={dep:['إيداع أموال','⬇️'],wd:['سحب أموال','⬆️'],rw:['مكافأة','⭐'],tr:['تحويل أموال','🔁']};
@@ -308,7 +308,7 @@ async function loadActualBalance(){
 }
 /* ===== دخول / طرد ===== */
 function enter(resume){if(blocked)return;sessionStorage.aqx_in='1';if(!resume)sessionStorage.aqx_rl=0;bal=0;liveBalanceReady=false;show('app');beep(784,.15);
- $('#uname').textContent=name;$('#yr').textContent=new Date().getFullYear();ud();renderBal();loadActualBalance();renderTx();setInterval(tick,1000);L.aqx_last=Date.now();
+ $('#uname').textContent=name;$('#yr').textContent=new Date().getFullYear();ud();renderBal();loadActualBalance();clearInterval(balanceRefreshTimer);balanceRefreshTimer=setInterval(loadActualBalance,30000);renderTx();setInterval(tick,1000);L.aqx_last=Date.now();
  const idle=()=>{clearTimeout(lockI);lockI=setTimeout(()=>eject('تم إنهاء الجلسة بعد 15 دقيقة من الخمول حمايةً لحسابك.'),900000)};['click','keydown','touchstart','mousemove','scroll'].forEach(e=>addEventListener(e,idle,{passive:true}));idle();
  adT.push(setTimeout(popAd,15000),setTimeout(toastAd,30000),setTimeout(fullAd,90000),setInterval(toastAd,60000))}
 function eject(msg){adT.forEach(t=>{clearTimeout(t);clearInterval(t)});clearTimeout(lockI);clearTimeout(offT);sessionStorage.removeItem('aqx_in');sessionStorage.aqx_rl=0;$$('.mv,.toast').forEach(m=>m.remove());$('#lp').value='';$('#udd').classList.remove('on');show('login');$('#e2').textContent=msg;chk();setTimeout(()=>{const g=$('#login .card');g&&g.scrollIntoView()},50)}
@@ -332,7 +332,7 @@ document.addEventListener('click',e=>{const k=e.target.closest('[data-tx]');if(!
  const m=modal(`<div class="crown">${TY[t][1]}</div><h1>${TY[t][0]}</h1><div class="fm"><label>المبلغ بالدولار</label><input id="am" type="number" min="1" step="0.01" placeholder="0.00" inputmode="decimal">${t==='tr'?'<label>معرّف أو رقم محفظة المستلم</label><input id="to" placeholder="AQX-0000-0000" style="direction:ltr">':''}<p class="s" id="fe" style="margin-top:8px">الرسوم: $0.00 · الحد اليومي $5,000</p></div><div class="err" id="me"></div><button class="btn" id="ok" style="margin-top:8px">تأكيد ${TY[t][0]}</button><button class="btn gl" data-x style="margin-top:8px">إلغاء</button>`);
  m.querySelector('#am').oninput=e=>m.querySelector('#fe').textContent='الرسوم: '+usd((+e.target.value||0)*(t==='tr'?.005:t==='wd'?.01:0))+' · الحد اليومي $5,000';
  m.querySelector('#ok').onclick=()=>{const a=+m.querySelector('#am').value,er=m.querySelector('#me');if(!(a>0))return er.textContent='أدخل مبلغًا صحيحًا';if(a>5000){m.remove();return upgrade('رفع الحد اليومي')}if(t!=='dep'&&a>bal)return er.textContent='الرصيد غير كافٍ';if(t==='tr'&&(m.querySelector('#to').value||'').trim().length<6)return er.textContent='أدخل معرّف المستلم';
-  bal+=t==='dep'?a:-a;L.aqx_bal=bal;ntx++;TX.unshift([t,t==='dep'?a:-a,new Date().toLocaleDateString('en-CA')+' '+new Date().toTimeString().slice(0,5)]);renderBal();renderTx();beep(1046,.25);m.querySelector('.mb').innerHTML=`<div class="tick">✓</div><h2>تمت العملية بنجاح</h2><p class="s" style="margin:8px 0">${TY[t][0]} بمبلغ ${usd(a)}</p><button class="btn" data-x>حسنًا</button>`}});
+  return er.textContent='لا يتم تغيير رصيد المحفظة إلا بعد اعتماد العملية من خادم AQX.';}});
 $('#all').onclick=()=>modal(`<h2>📄 سجل المعاملات</h2><div class="tb" style="margin-top:12px"><table><tbody>${TX.map(([k,v,d])=>`<tr><td>${d}</td><td>${TY[k][1]} ${TY[k][0]}</td><td>${v>0?'+':'-'} $ ${Math.abs(v).toFixed(2)}</td></tr>`).join('')}</tbody></table></div><button class="btn" data-x style="margin-top:12px">إغلاق</button>`);
 $('#more').onclick=()=>modal(`<div class="crown">💎</div><h2>تفاصيل المحفظة</h2><ul class="fl"><li>العملة الأساسية: الدولار الأمريكي USD</li><li>حد الإيداع اليومي $5,000 · الشهري $50,000</li><li>رسوم السحب 1% · التحويل 0.5% · الإيداع مجاني</li><li>مستوى التوثيق: أساسي</li></ul><button class="btn" data-upg="رفع الحدود والمستويات" style="margin-top:12px">رفع الحدود ✦</button>`);
 $('#bell').onclick=()=>modal(`<h2>🔔 الإشعارات</h2><ul class="fl" style="margin:12px 0"><li>✅ تم إيداع $100.00 بنجاح</li><li>🎁 لديك مكافأة متاحة $25.00</li><li>🛡️ فعّل المصادقة الثنائية لحماية أفضل</li></ul><button class="btn" data-x>حسنًا</button>`);
