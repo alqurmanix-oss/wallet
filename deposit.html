@@ -74,7 +74,7 @@ button{font-family:inherit;cursor:pointer;border:0}input,select{font-family:inhe
 (()=>{'use strict';
 /* ===== إعدادات تربطها لاحقًا ===== */
 const CFG={DEV:false,EJECT:'index.html',WALLET:'wallet.html'};
-const $=s=>document.querySelector(s),$=s=>[...document.querySelectorAll(s)],L=localStorage,sleep=t=>new Promise(r=>setTimeout(r,t));
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],L=localStorage,sleep=t=>new Promise(r=>setTimeout(r,t));
 const WALLET_API='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway';
 const WALLET_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
 const DEPOSIT_CONFIG_API='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-deposit-config';
