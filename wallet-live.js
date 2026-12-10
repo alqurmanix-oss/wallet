@@ -200,9 +200,12 @@ window.AQX_WALLET_LIVE = true;
             currency: s.currency || "USD",
             scope: "central",
             status: s.status,
-            balance: s.available_balance == null ? null : Number(s.available_balance)
+            balance: s.available_balance == null ? null : Number(s.available_balance),
+            available_balance: s.available_balance == null ? null : Number(s.available_balance),
+            restricted_balance: Number(s.restricted_balance || 0),
+            total_balance: Number(s.total_balance ?? s.available_balance ?? 0)
           }],
-          metrics: { transactions: null, pending: null, deposits: null, withdrawals: null }
+          metrics: { transactions: null, pending: Number(s.restricted_balance || 0), total: Number(s.total_balance ?? s.available_balance ?? 0), deposits: null, withdrawals: null }
         }
       };
     }
