@@ -303,7 +303,7 @@ async function loadActualBalance(){
   const result=await response.json().catch(()=>({}));
   const amount=Number(result?.data?.available_balance);
   if(!response.ok||result.ok!==true||!Number.isFinite(amount)||amount<0)return false;
-  bal=amount;liveBalanceReady=true;renderBal();return true;
+  bal=amount;liveBalanceReady=true;renderBal();try{const channel=new BroadcastChannel('aqx-wallet-balance');channel.postMessage({type:'snapshot-updated'});channel.close()}catch(_){}return true;
  }catch{return false}
 }
 /* ===== دخول / طرد ===== */
