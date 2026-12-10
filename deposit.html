@@ -85,8 +85,9 @@ async function walletRequest(action,extra={}){
  const walletToken=sessionStorage.getItem('aqx_wallet_session_token')||'';
  if(!serviceToken&&(!jwt||!identitySession))throw new Error('AQX_IDENTITY_SESSION_REQUIRED');
  const headers={'Content-Type':'application/json','apikey':WALLET_KEY};
- if(serviceToken)headers['x-aqx-service-session']=serviceToken;
- else{headers.Authorization='Bearer '+jwt;headers['x-aqx-session']=identitySession}
+ if(jwt)headers.Authorization='Bearer '+jwt;
+ if(identitySession)headers['x-aqx-session']=identitySession;
+ if(serviceToken)headers['x-aqx-service-session']=serviceToken
  if(walletToken)headers['x-aqx-wallet-session']=walletToken;
  const response=await fetch(WALLET_API,{method:'POST',headers,body:JSON.stringify({action,...extra}),cache:'no-store',credentials:'omit'});
  const data=await response.json().catch(()=>({}));
