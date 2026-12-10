@@ -6,7 +6,7 @@
 <title>مركز الإيداع | AQX Wallet</title>
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex"><meta name="googlebot" content="noindex,nofollow"><meta name="bingbot" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light">
 <meta name="theme-color" content="#5B4BFF">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://mdruncdwyinpokevymgf.supabase.co https://fkiokwwztbyztleeuwks.supabase.co; frame-ancestors 'none'; base-uri 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%235B4BFF'/%3E%3Cstop offset='1' stop-color='%2300C9A7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='43' font-size='28' font-weight='900' text-anchor='middle' fill='%23fff' font-family='Arial'%3E$%3C/text%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -74,7 +74,37 @@ button{font-family:inherit;cursor:pointer;border:0}input,select{font-family:inhe
 (()=>{'use strict';
 /* ===== إعدادات تربطها لاحقًا ===== */
 const CFG={DEV:false,EJECT:'index.html',WALLET:'wallet.html'};
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],L=localStorage,sleep=t=>new Promise(r=>setTimeout(r,t));
+const $=s=>document.querySelector(s),$=s=>[...document.querySelectorAll(s)],L=localStorage,sleep=t=>new Promise(r=>setTimeout(r,t));
+const WALLET_API='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway';
+const WALLET_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
+const DEPOSIT_CONFIG_API='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-deposit-config';
+async function walletRequest(action){
+ const serviceToken=sessionStorage.getItem('aqx_wallet_service_session')||'';
+ const jwt=sessionStorage.getItem('aqx_identity_access_token')||'';
+ const identitySession=sessionStorage.getItem('aqx_session_token')||'';
+ const walletToken=sessionStorage.getItem('aqx_wallet_session_token')||'';
+ if(!serviceToken&&(!jwt||!identitySession))throw new Error('AQX_IDENTITY_SESSION_REQUIRED');
+ const headers={'Content-Type':'application/json','apikey':WALLET_KEY};
+ if(serviceToken)headers['x-aqx-service-session']=serviceToken;
+ else{headers.Authorization='Bearer '+jwt;headers['x-aqx-session']=identitySession}
+ if(walletToken)headers['x-aqx-wallet-session']=walletToken;
+ const response=await fetch(WALLET_API,{method:'POST',headers,body:JSON.stringify({action}),cache:'no-store',credentials:'omit'});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok!==true)throw new Error(data.error||'WALLET_BACKEND_UNAVAILABLE');
+ return data.data;
+}
+async function loadVodafoneConfig(){
+ const response=await fetch(DEPOSIT_CONFIG_API,{method:'GET',headers:{Accept:'application/json'},cache:'no-store',credentials:'omit'});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok!==true||data.available!==true||typeof data.payment_number!=='string'||!data.payment_number.trim())throw new Error('VODAFONE_CONFIG_UNAVAILABLE');
+ return data.payment_number.trim();
+}
+async function refreshWalletBalance(){
+ const data=await walletRequest('snapshot');
+ const value=Number(data?.available_balance);
+ if(!Number.isFinite(value))throw new Error('WALLET_BALANCE_UNAVAILABLE');
+ bal=value;rb();return value;
+}
 /* ===== صوت ===== */
 let AC,mute=false;const ac=()=>AC=AC||new(window.AudioContext||window.webkitAudioContext)();
 const beep=(f=660,t=.12,ty='sine',v=.12)=>{try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(c.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,c.currentTime+t);o.stop(c.currentTime+t)}catch(e){}};
@@ -93,25 +123,33 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.
 if(!CFG.DEV)setInterval(()=>{if(outerWidth-innerWidth>200||outerHeight-innerHeight>200)alarm()},1500);
 let idle;const rs=()=>{clearTimeout(idle);idle=setTimeout(()=>{sessionStorage.removeItem('aqx_in');location.replace(CFG.WALLET)},900000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
 addEventListener('offline',()=>{});
-/* ===== المحرك (واجهة وهمية، اربطها بقاعدة البيانات) ===== */
+/* ===== محرك المحفظة المتصل بالخلفية ===== */
 const ENGINE={
- async min(id){return M.find(m=>m[0]===id)[6]},                          // الحد الأدنى يأتي من المحرك
- async rate(){return 48.6},                                               // سعر الدولار بالجنيه
- async confirm(p){await sleep(2600);return{ok:!/0$/.test(p.from)&&p.amount>=p.min}}, // تجريبي: يفشل إذا انتهى الرقم بـ 0
- async complaint(p){await sleep(1800);return{ok:true,ticket:'T-'+Math.floor(Math.random()*90000+10000)}}
+ async min(id){return M.find(m=>m[0]===id)[6]},
+ async rate(){return 48.6},
+ async confirm(p){
+  if(p.id!=='vodafone')return{ok:false,pending:true};
+  const before=bal;
+  try{const after=await refreshWalletBalance();const credited=after-before;
+   if(before!==null&&credited>=p.amount-0.01)return{ok:true,verified:true};
+   return{ok:false,pending:true};
+  }catch{return{ok:false,pending:true}}
+ },
+ async complaint(){return{ok:false}}
 };
 const usd=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(v);
-let bal=+L.aqx_bal||257.75;const rb=()=>$('#balc').textContent='💰 رصيدك: '+usd(bal);rb();
+let bal=null;const rb=()=>$('#balc').textContent='💰 رصيدك: '+(bal===null?'—':usd(bal));rb();
 /* ===== الوسائل (30) ===== [id,اسم,EN,تصنيف,لون,رمز,حد أدنى,مفعّل,نوع,تصميم] ===== */
 const M=[['binance','باينس','Binance','c','#F0B90B','◆',10,1,'crypto','b'],['vodafone','فودافون كاش','Vodafone Cash','w','#E60000','V',5,1,'phone','v'],['payoneer','بايونير','Payoneer','b','#FF4800','P',20,0,'email','c'],['paypal','باي بال','PayPal','b','#003087','Pp',10,0,'email','c'],['webmoney','ويب موني','WebMoney','w','#1E73BE','WM',10,0,'wallet','c'],['payeer','باير','Payeer','w','#2B7CD3','P',10,0,'wallet','c'],['skrill','سكريل','Skrill','w','#862165','S',10,0,'email','c'],['fawry','فوري','Fawry','w','#F9B000','F',5,0,'phone','v'],['orange','أورنج كاش','Orange Cash','w','#FF7900','O',5,0,'phone','v'],['etisalat','اتصالات كاش','e& Cash','w','#00A651','e&',5,0,'phone','v'],['we','وي كاش','WE Pay','w','#5B2C83','WE',5,0,'phone','v'],['bankak','بنكك','Bankak','b','#0B7A4B','BK',10,0,'bank','c'],['neo','المشرق نيو','Mashreq Neo','b','#F4442E','N',10,0,'bank','c'],['neteller','نتلر','Neteller','w','#83BA3B','N',10,0,'email','c'],['pm','بيرفكت موني','Perfect Money','w','#D32F2F','PM',10,0,'wallet','c'],['advcash','ادف كاش','AdvCash','w','#2E9E4F','A',10,0,'wallet','c'],['wise','وايز','Wise','b','#4DA82A','W',20,0,'email','c'],['revolut','ريفولوت','Revolut','b','#0666EB','R',20,0,'bank','c'],['card','فيزا / ماستركارد','Visa · Mastercard','k','#1A1F71','VISA',10,0,'card','c'],['apple','آبل باي','Apple Pay','k','#555B66','Pay',10,0,'card','c'],['gpay','جوجل باي','Google Pay','k','#4285F4','G',10,0,'card','c'],['stc','إس تي سي باي','STC Pay','w','#4F008C','stc',10,0,'phone','v'],['instapay','انستا باي','InstaPay','b','#6A2C91','IP',5,0,'phone','v'],['bybit','بايبت','Bybit','c','#F7A600','By',10,0,'crypto','b'],['okx','أو كي إكس','OKX','c','#2D3142','OKX',10,0,'crypto','b'],['usdt','USDT (TRC20)','Tether','c','#26A17B','₮',10,0,'crypto','b'],['btc','بيتكوين','Bitcoin','c','#F7931A','₿',20,0,'crypto','b'],['eth','إيثريوم','Ethereum','c','#627EEA','Ξ',20,0,'crypto','b'],['wu','ويسترن يونيون','Western Union','b','#E0B800','WU',50,0,'bank','c'],['mg','موني جرام','MoneyGram','b','#D7282F','MG',50,0,'bank','c']];
 const LOGOS={}; // ضع هنا الشعارات الرسمية: {binance:'img/binance.svg', vodafone:'img/vodafone.svg', ...}
 const KL={phone:'رقم المحفظة المحوَّل منه',crypto:'معرّف/عنوان الحساب المحوَّل منه',email:'البريد المحوَّل منه',wallet:'رقم الحساب المحوَّل منه',bank:'رقم الحساب أو الآيبان',card:'آخر 4 أرقام من البطاقة'};
-const RCV={vodafone:[['رقم فودافون كاش للإيداع','01012345678']],binance:[['Binance Pay ID','123456789'],['USDT · TRC20','TDemoAQXwa11etAddre55xxxxxxxxxxxx']]};
+const RCV={vodafone:[],binance:[['Binance Pay ID','123456789'],['USDT · TRC20','TDemoAQXwa11etAddre55xxxxxxxxxxxx']]};
 const logo=(m,c)=>`<div class="lg2 ${c||''}" style="background:${m[4]};--c:${m[4]};${m[0]==='wu'?'color:#222':''}">${LOGOS[m[0]]?`<img src="${LOGOS[m[0]]}" alt="${m[2]}">`:m[5]}</div>`;
 const CT=[['all','الكل'],['w','المحافظ'],['c','العملات الرقمية'],['b','بنوك وتحويلات'],['k','البطاقات']];let cat='all';
 function draw(){const q=$('#q').value.trim().toLowerCase();$('#gr').innerHTML=M.filter(m=>(cat==='all'||m[3]===cat)&&(m[1]+m[2]).toLowerCase().includes(q)).map(m=>`<button class="tl" data-id="${m[0]}" style="--c:${m[4]}">${logo(m)}${m[1]}<small>${m[2]}</small><span class="bd ${m[7]?'on':'off'}">${m[7]?'متاح':'جارٍ التفعيل'}</span></button>`).join('')||'<p style="grid-column:1/-1;text-align:center;color:var(--mut)">لا توجد نتائج</p>';
  $('#cats').innerHTML=CT.map(([k,n])=>`<button class="cat ${k===cat?'on':''}" data-k="${k}">${n}</button>`).join('')}
 $('#q').oninput=draw;$('#cats').onclick=e=>{const k=e.target.dataset.k;if(k){cat=k;draw();beep(600,.05)}};draw();
+(async()=>{try{const number=await loadVodafoneConfig();RCV.vodafone=[['رقم فودافون كاش للإيداع',number]];M.find(m=>m[0]==='vodafone')[7]=1;draw()}catch(e){RCV.vodafone=[];M.find(m=>m[0]==='vodafone')[7]=0;draw()}try{await refreshWalletBalance()}catch(e){bal=null;rb()}})();
 $('#mt').onclick=()=>{mute=!mute;$('#mt').textContent=mute?'🔇':'🔊';speechSynthesis&&speechSynthesis.cancel()};
 /* ===== ممر فضائي ===== */
 function warp(col,cb){const c=document.createElement('canvas');c.className='warp';document.body.appendChild(c);const x=c.getContext('2d'),W=c.width=innerWidth,H=c.height=innerHeight,cx=W/2,cy=H/2,P=[];
@@ -147,7 +185,7 @@ async function open(m){const id=m[0],min=await ENGINE.min(id),rate=await ENGINE.
    const r=await ENGINE.confirm({id,from:fr,amount:a,min,tx:(bx.querySelector('#tx')||{}).value});
    if(r.ok)okV(a);else bad(fr,a)}};
  const okV=a=>{bal+=a;L.aqx_bal=bal;rb();chime();say('تم الإيداع بنجاح، وأُضيف '+Math.round(a)+' دولار إلى رصيدك');put(`<div class="res" id="rs"><div class="neon"><svg width="80" height="80" viewBox="0 0 80 80"><path d="M16 42 L34 58 L64 22"/></svg></div><h1 style="color:#0a9d6a;text-shadow:0 0 18px rgba(25,230,140,.6)">تم الإيداع بنجاح</h1><p>أُضيف <b>${usd(a)}</b> إلى محفظتك<br>رصيدك الحالي: <b>${usd(bal)}</b></p></div>`);setTimeout(()=>{bx.firstElementChild.classList.add('fade');setTimeout(()=>v.remove(),1000)},4200)};
- const bad=(fr,a)=>{beep(200,.5,'sawtooth',.1);say('لم يتم الإيداع. يمكنك تقديم تظلّم وسنراجع عمليتك');put(`<div class="res"><div class="nof">⚠️</div><h1>لم يتم الإيداع</h1><p>لم نتمكن من مطابقة التحويل بالبيانات المُدخلة. تأكد من الرقم والمبلغ، أو قدّم تظلّمًا لمراجعة العملية يدويًا خلال ساعات.</p></div><button class="btn" id="rt">إعادة المحاولة</button><button class="btn gl" id="tz">📨 تقديم تظلّم على الإيداع</button>`);bx.querySelector('#rt').onclick=home;bx.querySelector('#tz').onclick=()=>comp(fr,a)};
+ const bad=(fr,a)=>{beep(200,.5,'sawtooth',.1);say('لم يظهر إيداع موثق في رصيدك بعد');put(`<div class="res"><div class="nof">⏳</div><h1>التحويل قيد المطابقة</h1><p>لم يصل إلى محرك المحفظة إثبات إيداع موثق حتى الآن. لم نضف أي رصيد ولم نغيّر رصيدك. سيظهر الإيداع بعد مطابقته من سجل فودافون كاش.</p></div><button class="btn" id="rt">تحديث حالة الإيداع</button><button class="btn gl" data-x>إغلاق</button>`);bx.querySelector('#rt').onclick=async()=>{try{await refreshWalletBalance();bad(fr,a)}catch{bad(fr,a)}}};
  const comp=(fr,a)=>{let img='';put(`<h3>📨 تظلّم على عملية إيداع</h3><div class="fm"><label>${KL[m[8]]}</label><input id="c1" value="${fr||''}" style="direction:ltr"><label>المبلغ المحوَّل (دولار)</label><input id="c2" type="number" value="${a||''}"><label>رقم العملية / المرجع</label><input id="c3" style="direction:ltr"><label>رقم التواصل معك</label><input id="c4" inputmode="tel" placeholder="+20…" style="direction:ltr"><label>صورة إثبات التحويل</label><label class="pn" id="up2" style="display:grid;place-items:center;height:130px;cursor:pointer;border-style:dashed;font-size:46px;color:var(--c);margin:0;font-weight:400">+<input type="file" accept="image/*" id="fi" hidden></label><div class="err" id="er"></div></div><button class="btn" id="sd">إرسال التظلّم</button><button class="btn gl" id="bk">رجوع</button>`);
   bx.querySelector('#bk').onclick=home;bx.querySelector('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>5e6)return bx.querySelector('#er').textContent='الحد الأقصى للصورة 5MB';const r=new FileReader();r.onload=()=>{img=r.result;bx.querySelector('#up2').innerHTML=`<img src="${img}" style="max-height:120px;max-width:100%;border-radius:12px">`;beep(900,.1)};r.readAsDataURL(f)};
   bx.querySelector('#sd').onclick=async()=>{const g=i=>bx.querySelector('#c'+i).value.trim(),er=bx.querySelector('#er');if(g(1).length<5||!(+g(2)>0)||g(3).length<3||g(4).length<8)return er.textContent='أكمل جميع الحقول المطلوبة';if(!img)return er.textContent='أرفق صورة إثبات التحويل بالضغط على +';
