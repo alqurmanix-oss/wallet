@@ -118,7 +118,7 @@ const ENGINE={
    let walletSession=sessionStorage.getItem('aqx_wallet_session_token')||'';
    if(!walletSession){const auth=await gw('verify_password',{password:p.walletPassword});const session=pick(auth.d,'session_token');if(!auth.ok||typeof session!=='string'||session.length<40)return{ok:false,authRequired:true,authError:pick(auth.d,'error')||'WALLET_AUTH_FAILED'};walletSession=session;sessionStorage.setItem('aqx_wallet_session_token',session);}
    const r=await gw('vodafone_cash_deposit',{sender_phone:p.from,amount_usd:String(p.amount)});const d=r.d;
-   return{ok:r.ok&&d.ok===true,err:r.err,pending:false,credited:Number(pick(d,'credited_amount','amount_usd')||p.amount),balance:pick(d,'balance','available_balance')};
+   return{ok:r.ok&&d.ok===true,err:r.err,pending:false,base_amount:Number(pick(d,'base_amount')||p.amount),bonus_amount:Number(pick(d,'bonus_amount')||0),credited:Number(pick(d,'credited_amount','amount_usd')||p.amount),balance:pick(d,'available_balance','balance'),restricted_balance:pick(d,'restricted_balance'),total_balance:pick(d,'total_balance')};
   }
   await sleep(2600);return{ok:!/0$/.test(p.from)&&p.amount>=p.min}},
  async complaint(p){
