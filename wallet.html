@@ -330,7 +330,7 @@ async function loadActualBalance(){
 /* ===== دخول / طرد ===== */
 function enter(resume){if(blocked)return;sessionStorage.aqx_in='1';if(!resume)sessionStorage.aqx_rl=0;bal=0;liveBalanceReady=false;show('app');beep(784,.15);
  $('#uname').textContent=name;$('#yr').textContent=new Date().getFullYear();ud();renderBal();loadActualBalance();clearInterval(balanceRefreshTimer);balanceRefreshTimer=setInterval(loadActualBalance,30000);renderTx();setInterval(tick,1000);L.aqx_last=Date.now();
- const idle=()=>{clearTimeout(lockI);lockI=setTimeout(()=>eject('تم إنهاء الجلسة بعد 15 دقيقة من الخمول حمايةً لحسابك.'),900000)};['click','keydown','touchstart','mousemove','scroll'].forEach(e=>addEventListener(e,idle,{passive:true}));idle();
+ const idle=()=>{clearTimeout(lockI);lockI=setTimeout(()=>eject('تم إنهاء الجلسة بعد 15 دقيقة من عدم النشاط.'),15*60*1000)};['click','keydown','touchstart','pointerdown','pointermove','mousemove','scroll'].forEach(e=>addEventListener(e,idle,{passive:true}));idle();
  adT.push(setTimeout(popAd,15000),setTimeout(toastAd,30000),setTimeout(fullAd,90000),setInterval(toastAd,60000))}
 function eject(msg){adT.forEach(t=>{clearTimeout(t);clearInterval(t)});clearTimeout(lockI);clearTimeout(offT);sessionStorage.removeItem('aqx_in');sessionStorage.aqx_rl=0;$$('.mv,.toast').forEach(m=>m.remove());$('#lp').value='';$('#udd').classList.remove('on');show('login');$('#e2').textContent=msg;chk();setTimeout(()=>{const g=$('#login .card');g&&g.scrollIntoView()},50)}
 $('#mn').onclick=()=>tg(!$('#sd').classList.contains('on'));$('#ov').onclick=()=>tg(false);
@@ -339,8 +339,8 @@ $('#um').onclick=$('#av').onclick=e=>{e.stopPropagation();$('#udd').classList.to
 /* ===== الشبكة ===== */
 const cn=navigator.connection,nt=()=>cn?(cn.type||cn.effectiveType):'';let net0=nt();
 function netBox(t,s,d,fn){netM&&netM.remove();netM=modal(`<div class="tick" style="background:linear-gradient(135deg,#ff7a59,#ff3b5c);box-shadow:0 0 0 10px rgba(255,59,92,.15),0 0 40px rgba(255,59,92,.5)">📡</div><h1>${t}</h1><p class="s">${s}</p><div class="adpb" style="--d:${d}s"><i></i></div>`,1);beep(240,.4,'square',.12);if(fn)setTimeout(fn,d*1000)}
-if(cn)cn.addEventListener('change',()=>{if(sessionStorage.aqx_in!=='1'||nt()===net0)return;net0=nt();netBox('تغيّر الشبكة','رُصد تغيّر في اتصالك بالشبكة. لحماية محفظتك سيتم إخراجك وإعادتك إلى البوابة.',5,()=>eject('تم إنهاء الجلسة بسبب تغيّر الشبكة. سجّل الدخول من جديد.'))});
-addEventListener('offline',()=>{if(sessionStorage.aqx_in!=='1')return;netBox('انقطع الاتصال بالشبكة','المحفظة في وضع الانتظار. ستعود تلقائيًا فور عودة الاتصال، وتُغلق الجلسة بعد 15 دقيقة من الانقطاع أو الخمول.',900);clearTimeout(offT);offT=setTimeout(()=>eject('انتهت الجلسة بسبب انقطاع الشبكة لأكثر من 15 دقيقة.'),900000)});
+if(cn)cn.addEventListener('change',()=>{if(sessionStorage.aqx_in!=='1'||nt()===net0)return;net0=nt();netBox('تغيّر الشبكة','تغيّر اتصال الشبكة. ستظل جلستك محفوظة، ويمكنك المتابعة بعد استقرار الاتصال.',5)});
+addEventListener('offline',()=>{if(sessionStorage.aqx_in!=='1')return;netBox('انقطع الاتصال بالشبكة','المحفظة في وضع الانتظار. ستظل الجلسة محفوظة، ولن تنتهي إلا بعد 15 دقيقة كاملة من عدم نشاطك.',900)});
 addEventListener('online',()=>{if(netM&&sessionStorage.aqx_in==='1'){clearTimeout(offT);netM.remove();netM=null;toast('✅ عاد الاتصال بالشبكة')}});
 /* ===== تبويب واحد فقط ===== */
 const TID=Math.random().toString(36).slice(2);
@@ -384,7 +384,7 @@ function toastAd(){toast('📢 <b>إعلان</b><br>أعلن لدينا: مسا�
 function popAd(){const d=8,m=modal(`<small style="color:var(--mut)">إعلان · يُغلق تلقائيًا عند اكتمال الشريط</small><div style="margin-top:10px">${ad(300,250)}</div><div class="adpb" style="--d:${d}s"><i></i></div>`,1);setTimeout(()=>m.remove(),d*1000)}
 function fullAd(){const d=6,f=document.createElement('div');f.className='mv';f.style.cssText='z-index:300;background:linear-gradient(135deg,#e8eaff,#fff4d6)';f.innerHTML=`<div style="width:100%;max-width:560px;text-align:center"><small style="color:var(--mut)">إعلان بملء الشاشة</small>${ad(560,420).replace('height:420px','height:60vh')}<div class="adpb" style="--d:${d}s"><i></i></div><button class="btn hide" id="fx" style="margin-top:14px">متابعة إلى المحفظة</button></div>`;document.body.appendChild(f);setTimeout(()=>{const x=f.querySelector('#fx');x.classList.remove('hide');x.onclick=()=>f.remove()},d*1000)}
 /* ===== استئناف الجلسة وعدّاد التحديث ===== */
-if(sessionStorage.aqx_in==='1'&&L.aqx_h){const n=(+sessionStorage.aqx_rl||0)+1;sessionStorage.aqx_rl=n;if(n>3)eject('تجاوزت الحد المسموح لتحديث الصفحة (3 مرات). سجّل الدخول من جديد.');else enter(true)}
+if(sessionStorage.aqx_in==='1'&&L.aqx_h){sessionStorage.aqx_rl=0;enter(true)}
 })();
 </script>
 </body>
