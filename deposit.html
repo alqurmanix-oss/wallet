@@ -114,11 +114,31 @@ function alarm(){document.documentElement.className='';document.body.style.visib
  try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start();let k=0;setInterval(()=>o.frequency.value=k++%2?600:1100,350)}catch(e){}setTimeout(()=>location.replace(CFG.EJECT),3600)}
 const hasIdentitySession=()=>{try{const t=sessionStorage.getItem('aqx_identity_access_token')||sessionStorage.getItem('aqx_wallet_identity_jwt')||sessionStorage.getItem('aqx_access_token')||'';const s=sessionStorage.getItem('aqx_session_token')||'';return t.split('.').length===3&&s.length>=20}catch(e){return false}};
 let ok=CFG.DEV;try{ok=ok||(sessionStorage.getItem('aqx_in')==='1'&&!!L.getItem('aqx_h')&&hasIdentitySession())}catch(e){}
-/* A stale local login marker is not enough for financial requests: obtain a fresh handoff if identity credentials are absent. */
-if((!ok||!hasIdentitySession())&&window.top===window.self){try{ok=await new Promise(resolve=>{const nonce=crypto.randomUUID(),channel=typeof BroadcastChannel==='function'?new BroadcastChannel('aqx-wallet-deposit-session-v1'):null;let done=false;const finish=value=>{if(done)return;done=true;clearTimeout(timer);if(channel)channel.close();removeEventListener('message',onMessage);resolve(value)};const accept=x=>{if(!x||x.type!=='AQX_DEPOSIT_SESSION_RESPONSE'||x.nonce!==nonce||typeof x.access_token!=='string'||x.access_token.split('.').length!==3||typeof x.aqx_session_token!=='string'||x.aqx_session_token.length<20)return false;sessionStorage.setItem('aqx_identity_access_token',x.access_token);sessionStorage.setItem('aqx_session_token',x.aqx_session_token);sessionStorage.setItem('aqx_in','1');return true};const onMessage=e=>{if(e.origin!==location.origin||e.source!==window.opener)return;if(accept(e.data))finish(true)};addEventListener('message',onMessage);if(channel)channel.onmessage=e=>{if(accept(e.data))finish(true)};const timer=setTimeout(()=>finish(false),7000);const request={type:'AQX_DEPOSIT_SESSION_REQUEST',nonce};if(channel)channel.postMessage(request);if(window.opener&&!window.opener.closed)window.opener.postMessage(request,location.origin)})}catch(e){ok=false}}
+/* Secure session handoff: tolerate Android browsers without crypto.randomUUID and retry while the wallet tab responds. */
+if((!ok||!hasIdentitySession())&&window.top===window.self){
+ try{
+  ok=await new Promise(resolve=>{
+   const nonce=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'aqx-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('aqx-wallet-deposit-session-v1'):null;
+   let done=false,attempts=0;
+   const finish=value=>{if(done)return;done=true;clearTimeout(timer);clearInterval(retry);if(channel)channel.close();removeEventListener('message',onMessage);resolve(value)};
+   const accept=x=>{
+    if(!x||x.type!=='AQX_DEPOSIT_SESSION_RESPONSE'||x.nonce!==nonce||typeof x.access_token!=='string'||x.access_token.split('.').length!==3||typeof x.aqx_session_token!=='string'||x.aqx_session_token.length<20)return false;
+    sessionStorage.setItem('aqx_identity_access_token',x.access_token);sessionStorage.setItem('aqx_session_token',x.aqx_session_token);sessionStorage.setItem('aqx_in','1');return true;
+   };
+   const onMessage=e=>{if(e.origin!==location.origin||e.source!==window.opener)return;if(accept(e.data))finish(true)};
+   addEventListener('message',onMessage);
+   if(channel)channel.onmessage=e=>{if(accept(e.data))finish(true)};
+   const request={type:'AQX_DEPOSIT_SESSION_REQUEST',nonce};
+   const send=()=>{attempts++;if(channel)channel.postMessage(request);if(window.opener&&!window.opener.closed)window.opener.postMessage(request,location.origin);if(attempts>=20)clearInterval(retry)};
+   const retry=setInterval(send,500);send();
+   const timer=setTimeout(()=>finish(false),12000);
+  });
+ }catch(e){ok=false}
+}
 if(window.top!==window.self)ok=false;
 if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
-if(!ok||!hasIdentitySession()){alarm();return}
+if(!ok||!hasIdentitySession()){location.replace(CFG.WALLET+'?return=deposit');return}
 document.documentElement.classList.remove('pre');
 ['contextmenu','dragstart','copy','cut'].forEach(e=>addEventListener(e,x=>{if(e==='copy'&&x.target.closest&&x.target.closest('input'))return;x.preventDefault()}));
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.ctrlKey&&['u','s','p'].includes(k))||(e.ctrlKey&&e.shiftKey&&['i','j','c'].includes(k)))e.preventDefault()});
