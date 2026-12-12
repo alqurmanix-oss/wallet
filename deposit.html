@@ -112,7 +112,7 @@ const ENGINE={
  async cfg(){let r=await J(CFG.CFG_WALLET,{headers:{apikey:'sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM'}});if(!r.ok||!r.d.payment_number)r=await J(CFG.CFG_PUB,{headers:{apikey:'sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_'}});const marketRate=Number(await ENGINE.rate())||0;return r.ok&&r.d.payment_number?{live:1,available:r.d.available===true,number:r.d.payment_number,min:+r.d.min_amount||0,rate:marketRate,rate_source:'AQX Market Data'}:{live:0}},
  async snapshot(){const r=await gw('snapshot');const amount=r.ok?pick(r.d,'available_balance','balance','balance_usd','usd_balance'):null;return amount!=null&&Number.isFinite(Number(amount))?{balance:Number(amount),restricted_balance:Number(pick(r.d,'restricted_balance')||0),total_balance:Number(pick(r.d,'total_balance')??Number(amount)+Number(pick(r.d,'restricted_balance')||0)),currency:pick(r.d,'currency')||'USD'}:null},
  async min(id){return M.find(m=>m[0]===id)[6]},
- async rate(){const r=await J('https://qxycgdtjzlebccrswwwc.supabase.co/functions/v1/aqx-market-fx-quote',{method:'GET',headers:{Accept:'application/json'}});const value=Number(r.d&&r.d.rate_egp_per_usd);return r.ok&&r.d&&r.d.ok===true&&value>0?value:0},
+ async rate(){const r=await gw('deposit_fx_quote');const value=Number(pick(r.d,'rate')??pick(r.d?.data,'rate'));return r.ok&&value>0?value:0},
  async confirm(p){
   if(p.id==='vodafone'){
    let walletSession=sessionStorage.getItem('aqx_wallet_session_token')||'';
