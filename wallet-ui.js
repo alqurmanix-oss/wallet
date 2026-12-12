@@ -92,7 +92,7 @@ async function renderWalletWithdraw(){
  const panel=aqxWalletNode("section","formcard");
  panel.append(aqxWalletNode("h3","","طلب سحب"));
  panel.append(aqxWalletNode("p","muted","إرسال الطلب يحجز المبلغ وفق محرك المحفظة، ولا يعني تنفيذ تحويل خارجي تلقائي. تُشفّر بيانات الاستلام على الخادم قبل التخزين."));
- const amount=aqxWalletField(panel,"مبلغ السحب (USD)","number","0.00");
+ const amount=aqxWalletField(panel,"مبلغ السحب (USD)","number","0.00");amount.min="5";panel.append(aqxWalletNode("p","muted","الحد الأدنى للسحب 5.00 USD."));
  const methodWrap=aqxWalletNode("div","field");methodWrap.append(aqxWalletNode("label","","وسيلة الاستلام"));
  const method=aqxWalletNode("select");method.add(new Option("اختر وسيلة الاستلام",""));methodWrap.append(method);panel.append(methodWrap);
  const destination=aqxWalletField(panel,"بيانات الاستلام","text","أدخل بيانات الاستلام");
@@ -103,7 +103,7 @@ async function renderWalletWithdraw(){
  catch(error){submit.disabled=true;status.textContent="تعذر تحميل وسائل السحب: "+error.message;}
  submit.addEventListener("click",async()=>{
   const value=Number(amount.value),payoutMethod=method.value,dest=destination.value.trim();
-  if(!Number.isFinite(value)||value<=0){status.textContent="أدخل مبلغًا صحيحًا أكبر من صفر.";return;}
+  if(!Number.isFinite(value)||value<5){status.textContent="الحد الأدنى للسحب 5 دولارات.";return;}
   if(!enabled.some(x=>x.method===payoutMethod)){status.textContent="اختر وسيلة سحب مفعّلة.";return;}
   if(dest.length<3||dest.length>1024){status.textContent="أدخل بيانات استلام صحيحة.";return;}
   if(!window.confirm("تأكيد إرسال طلب سحب بقيمة "+value.toFixed(2)+" USD؟"))return;
