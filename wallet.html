@@ -291,6 +291,19 @@ window.addEventListener('message',e=>{
  window.opener.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:d.nonce},'https://id.alqurmanix.com');
  loadActualBalance();
 });
+try{
+ const depositChannel=new BroadcastChannel('aqx-wallet-deposit-session-v1');
+ depositChannel.addEventListener('message',event=>{
+  const request=event.data;
+  if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>128)return;
+  const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
+  const identitySession=sessionStorage.getItem('aqx_session_token')||'';
+  if(accessToken.split('.').length!==3||identitySession.length<20)return;
+  depositChannel.postMessage({type:'AQX_DEPOSIT_SESSION_RESPONSE',nonce:request.nonce,access_token:accessToken,aqx_session_token:identitySession});
+ });
+}catch(e){}
+
+});
 async function loadActualBalance(){
  const jwt=sessionStorage.getItem('aqx_identity_access_token')||'';
  const identitySession=sessionStorage.getItem('aqx_session_token')||'';
