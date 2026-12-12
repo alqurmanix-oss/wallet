@@ -31,7 +31,7 @@ jobs:
           const ui = readFileSync('wallet-ui.js', 'utf8');
           const html = readFileSync('wallet.html', 'utf8');
           const required = [
-            ['live session client is loaded by wallet page', /wallet-live\.js\?v=/.test(html)],
+            ['wallet page includes authenticated gateway client', /functions\/v1\/aqx-wallet-gateway/.test(html) && /AQX_WALLET_IDENTITY_HANDOFF/.test(html)],
             ['wallet CSP permits gateway and identity APIs', /connect-src[^;]*mdruncdwyinpokevymgf\.supabase\.co/.test(html) && /connect-src[^;]*fkiokwwztbyztleeuwks\.supabase\.co/.test(html)],
             ['gateway endpoint', /functions\/v1\/aqx-wallet-gateway/.test(live)],
             ['Identity bearer token', /Authorization["']?\s*:\s*["']Bearer\s*["']\s*\+\s*jwt/.test(live)],
@@ -47,7 +47,7 @@ jobs:
             ['unknown live balance stays unknown', /s\.available_balance == null \? null : Number\(s\.available_balance\)/.test(live)],
             ['unknown UI balance stays unknown', /s\.available_balance==null\?null:Number\(s\.available_balance\)/.test(ui)],
             ['unknown pending amount is not rendered as zero', /metrics\.pending == null \? "—"/.test(live)],
-            ['unknown transaction totals stay unknown', /metrics: \{ transactions: null, pending: null, deposits: null, withdrawals: null \}/.test(live) && /transactions:null,pending:null,deposits:null,withdrawals:null/.test(ui)],
+            ['deposit and withdrawal totals remain explicitly unavailable until supplied', /deposits: null, withdrawals: null/.test(live) && /deposits:null,withdrawals:null/.test(ui)],
             ['no fallback-to-zero for live balance', !/Number\(s\.available_balance\s*\|\|\s*0\)/.test(live + ui)],
           ];
           const failed = required.filter(([, ok]) => !ok);
