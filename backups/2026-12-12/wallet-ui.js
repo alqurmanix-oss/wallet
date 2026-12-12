@@ -1,0 +1,197 @@
+(async()=>{const $=s=>document.querySelector(s);const body=document.body;body.style.visibility="hidden";
+const AQX_WALLET_API="https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway";
+const AQX_WALLET_KEY="sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM";
+function aqxWalletIdentityJwt(){const t=sessionStorage.getItem("aqx_identity_access_token")||"";return t.split(".").length===3?t:"";}
+async function aqxGateway(action,payload={}){
+ const jwt=aqxWalletIdentityJwt(),identitySession=sessionStorage.getItem("aqx_session_token")||"",walletToken=sessionStorage.getItem("aqx_wallet_session_token")||"";
+ if(!jwt||!identitySession||!walletToken){location.replace("wallet.html");throw new Error("wallet_session_required");}
+ const response=await fetch(AQX_WALLET_API,{method:"POST",headers:{apikey:AQX_WALLET_KEY,Authorization:"Bearer "+jwt,"x-aqx-session":identitySession,"x-aqx-wallet-session":walletToken,"Content-Type":"application/json"},body:JSON.stringify({action,...payload}),cache:"no-store",credentials:"omit"});
+ const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"wallet_gateway_unavailable");return result.data;
+}
+async function aqxRequireWallet(){
+ const s=await aqxGateway("snapshot"),history=await aqxGateway("statement",{limit:50});
+ if(!s||!s.wallet_id)throw new Error("wallet_not_found");
+ const rows=Array.isArray(history)?history:[];
+ return {wallet_number:s.wallet_code||"",status:s.status||"unavailable",accounts:[{scope:"central",status:s.status,currency:s.currency||"USD",balance:s.available_balance==null?null:Number(s.available_balance),available_balance:s.available_balance==null?null:Number(s.available_balance),restricted_balance:Number(s.restricted_balance||0),total_balance:Number(s.total_balance??s.available_balance??0)}],metrics:{transactions:null,pending:Number(s.restricted_balance||0),total:Number(s.total_balance??s.available_balance??0),deposits:null,withdrawals:null},history:rows};
+}
+const walletSummary=await aqxRequireWallet();const lang=navigator.language||"ar";const localeMatch=lang.match(/(?:-|_)([A-Za-z]{2})(?:$|-)/);let timeZone="UTC";try{timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC";}catch(e){}const zoneRegion={"Africa/Cairo":"EG","Asia/Riyadh":"SA","Asia/Dubai":"AE","Asia/Kuwait":"KW","Asia/Qatar":"QA","Asia/Bahrain":"BH","Asia/Muscat":"OM","Europe/London":"GB","America/New_York":"US","America/Chicago":"US","America/Denver":"US","America/Los_Angeles":"US","America/Toronto":"CA","Australia/Sydney":"AU","Europe/Berlin":"DE","Europe/Paris":"FR","Europe/Rome":"IT","Europe/Madrid":"ES","Europe/Amsterdam":"NL","Europe/Istanbul":"TR","Asia/Karachi":"PK","Asia/Kolkata":"IN"};const region=zoneRegion[timeZone]||(localeMatch?localeMatch[1].toUpperCase():"");const currencyMap={EG:"EGP",US:"USD",GB:"GBP",SA:"SAR",AE:"AED",KW:"KWD",QA:"QAR",BH:"BHD",OM:"OMR",JO:"JOD",MA:"MAD",DZ:"DZD",TN:"TND",TR:"TRY",DE:"EUR",FR:"EUR",IT:"EUR",ES:"EUR",NL:"EUR",CA:"CAD",AU:"AUD",IN:"INR",PK:"PKR"};const currency=currencyMap[region]||"USD";const countryFallback={EG:"مصر",US:"الولايات المتحدة",GB:"المملكة المتحدة",SA:"السعودية",AE:"الإمارات",KW:"الكويت",QA:"قطر",BH:"البحرين",OM:"عُمان",JO:"الأردن",MA:"المغرب",DZ:"الجزائر",TN:"تونس",TR:"تركيا",DE:"ألمانيا",FR:"فرنسا",IT:"إيطاليا",ES:"إسبانيا",NL:"هولندا",CA:"كندا",AU:"أستراليا",IN:"الهند",PK:"باكستان"};let country=countryFallback[region]||(region||"غير محدد");try{if(typeof Intl.DisplayNames==="function")country=new Intl.DisplayNames([lang],{type:"region"}).of(region)||country;}catch(e){}const nav=[["الرئيسية",[["نظرة عامة","wallet.html","⌂"],["إضافة أموال","add-funds.html","＋"],["إرسال الأموال","send.html","⇧"],["سحب الأموال","withdraw.html","⇩"],["استلام الأموال","receive.html","↙"]]],["الحساب والمعاملات",[["سجل العمليات","transactions.html","⇄"],["تحويل العملات","exchange.html","⇆"],["المستفيدون","beneficiaries.html","♙"],["وسائل الدفع","payment-methods.html","▤"],["كشوف الحساب","statements.html","▧"]]],["إدارة المحفظة",[["حدود ورسوم الاستخدام","limits.html","◎"],["الملف الشخصي","profile.html","♙"],["الإعدادات","settings.html","⚙"],["المساعدة والدعم","support.html","?"]]],["السياسات والاتفاقيات",[["مركز السياسات","policies.html","§"]]]];const page=document.body.dataset.page||"wallet";const titles={"wallet":"نظرة عامة","add-funds":"إضافة أموال","send":"إرسال الأموال","withdraw":"سحب الأموال","receive":"استلام الأموال","transactions":"سجل العمليات","exchange":"تحويل العملات","beneficiaries":"المستفيدون","payment-methods":"وسائل الدفع","statements":"كشوف الحساب","limits":"حدود ورسوم الاستخدام","profile":"الملف الشخصي","settings":"الإعدادات","support":"المساعدة والدعم"};const content={"add-funds":'<section class="formcard"><h3>إضافة رصيد إلى محفظة AQX</h3><p class="muted">لا توجد بوابات إيداع خارجية مفعّلة. يُضاف الرصيد إلى محفظتك عند اعتماد أرباح خدمات AQX أو استلام تحويل داخلي من محفظة أخرى.</p><p class="muted">لن يُطلب منك إدخال بيانات بطاقة بنكية أو تحويل أموال إلى جهة خارجية من هذه الصفحة.</p><a class="action" href="transactions.html">عرض سجل الإيداعات والتحويلات</a></section>',"send":'<div class="pagegrid"><section class="formcard"><h3>بيانات التحويل</h3><div class="field"><label>رقم محفظة المستلم</label><input placeholder="أدخل رقم المحفظة"></div><div class="field"><label>المبلغ (USD)</label><input type="number" placeholder="0.00"></div><div class="field"><label>ملاحظة</label><input placeholder="اختياري"></div><button class="primary" type="button">مراجعة التحويل</button></section><section class="formcard"><h3>قبل التحويل</h3><p class="muted">راجع رقم المستلم والمبلغ والرسوم قبل اعتماد التحويل.</p></section></div>',"withdraw":'<div class="pagegrid"><section class="formcard"><h3>طلب سحب</h3><div class="field"><label>مبلغ السحب (USD)</label><input type="number" placeholder="0.00"></div><div class="field"><label>وسيلة الاستلام</label><select><option>اختر وسيلة الاستلام</option><option>محفظة إلكترونية</option><option>حساب بنكي</option></select></div><div class="field"><label>بيانات الاستلام</label><input placeholder="أدخل بيانات الاستلام"></div><button class="primary" type="button">مراجعة طلب السحب</button></section><section class="formcard"><h3>ملخص السحب</h3><p class="muted">يُعرض صافي المبلغ والرسوم قبل التأكيد.</p></section></div>',"receive":'<div class="pagegrid"><section class="formcard"><h3>بيانات استقبال الأموال</h3><div class="field"><label>رقم المحفظة</label><input value="•••• •••• ••••" readonly></div><button class="secondary" type="button" id="copyWallet">نسخ رقم المحفظة</button></section><section class="formcard"><h3>استقبال التحويلات</h3><p class="muted">استخدم بيانات محفظتك لاستقبال التحويلات من مستخدمي AQX.</p></section></div>',"transactions":'<section class="panel"><h3>سجل العمليات المالية</h3><div class="tablewrap"><table class="tx"><thead><tr><th>التاريخ</th><th>نوع العملية</th><th>المرجع</th><th>المبلغ</th><th>الحالة</th></tr></thead><tbody><tr><td colspan="5"><div class="empty"><b>لا توجد عمليات مسجلة</b>ستظهر هنا تفاصيل معاملات محفظتك عند توفرها.</div></td></tr></tbody></table></div></section>',"exchange":'<div class="pagegrid"><section class="formcard"><h3>تحويل العملات</h3><div class="field"><label>من</label><select><option>USD — الدولار الأمريكي</option></select></div><div class="field"><label>إلى</label><select><option>'+currency+' — '+country+'</option></select></div><div class="field"><label>المبلغ</label><input type="number" placeholder="0.00"></div><button class="primary" type="button">احتساب التحويل</button></section><section class="formcard"><h3>سعر الصرف</h3><p class="muted">يُعرض السعر المعتمد ومصدره وتوقيت تحديثه قبل تنفيذ أي تحويل.</p></section></div>',"beneficiaries":'<section class="panel"><h3>المستفيدون المحفوظون</h3><div class="empty"><b>لا يوجد مستفيدون محفوظون</b>يمكن إدارة قائمة المستفيدين من هذه الصفحة.</div><button class="primary" type="button">إضافة مستفيد</button></section>',"payment-methods":'<section class="panel"><h3>وسائل الدفع المرتبطة</h3><div class="empty"><b>لا توجد وسائل دفع مرتبطة</b>ستتم إدارة وسائل الإيداع والسحب من هذه الصفحة.</div><button class="primary" type="button">إضافة وسيلة دفع</button></section>',"statements":'<section class="formcard"><h3>كشوف الحساب</h3><div class="field"><label>الفترة</label><select><option>الشهر الحالي</option><option>الشهر السابق</option><option>آخر 90 يومًا</option></select></div><button class="primary" type="button">عرض كشف الحساب</button></section>',"limits":'<section class="pagegrid"><div class="panel"><h3>حدود الاستخدام</h3><div class="empty"><b>حدود الإيداع والسحب والتحويل</b>تُعرض الحدود المعتمدة حسب مستوى التحقق ونوع العملية.</div></div><div class="panel"><h3>الرسوم</h3><div class="empty"><b>رسوم المحفظة</b>تظهر الرسوم بوضوح قبل تنفيذ كل عملية.</div></div></section>',"profile":'<section class="formcard"><h3>بيانات صاحب المحفظة</h3><div class="field"><label>الاسم</label><input placeholder="الاسم المسجل"></div><div class="field"><label>البريد الإلكتروني</label><input type="email" placeholder="البريد الإلكتروني"></div><div class="field"><label>رقم الهاتف</label><input type="tel" placeholder="رقم الهاتف"></div><button class="primary" type="button">حفظ التغييرات</button></section>',"settings":'<section class="pagegrid"><div class="formcard"><h3>تفضيلات العرض</h3><div class="field"><label>اللغة</label><select><option>العربية</option><option>English</option></select></div><div class="field"><label>العملة المحلية</label><input value="'+currency+' — '+country+'" readonly></div></div><div class="formcard"><h3>إعدادات الحساب</h3><p class="muted">إدارة تفضيلات الإشعارات وبيانات الحساب.</p></div></section>',"support":'<section class="formcard"><h3>مركز المساعدة</h3><div class="field"><label>موضوع الطلب</label><select><option>استفسار عن المحفظة</option><option>مشكلة في معاملة</option><option>مشكلة في الحساب</option></select></div><div class="field"><label>تفاصيل الطلب</label><textarea rows="5" placeholder="اكتب تفاصيل طلبك"></textarea></div><button class="primary" type="button">إرسال الطلب</button></section>'};const sidebar='<div class="sidebarveil" id="veil"></div><aside class="sidebar" id="sidebar"><div class="sidehead"><b>القائمة الرئيسية</b><button class="close" id="close" aria-label="إغلاق">×</button></div><div class="visitor"><strong id="sideDate">—</strong><small id="sideTime">—</small><small>'+country+' · '+timeZone+'</small><div class="walletid"><span>رقم المحفظة</span><b>•••• •••• ••••</b></div></div>'+nav.map(g=>'<div class="navgroup"><h4>'+g[0]+'</h4>'+g[1].map(n=>'<a class="navlink '+(n[1]===location.pathname.split("/").pop()?'active':'')+'" href="'+n[1]+'"><span class="navico">'+n[2]+'</span>'+n[0]+'</a>').join("")+'</div>').join("")+'</aside>';document.body.insertAdjacentHTML("beforeend",sidebar);const title=titles[page]||"نظرة عامة";const main=$(".maincontent");if(main){if(page==="wallet"){main.innerHTML='<section class="hero"><div class="herohead"><span>إجمالي الرصيد</span><strong>AQX UNIVERSAL WALLET</strong></div><div class="amount"><label>الرصيد المتاح للسحب</label><strong>— USD</strong><small>— '+currency+' · '+country+'</small></div><div class="herofoot"><span>رقم المحفظة</span><span class="number" id="walletNumber">•••• •••• •••• <button class="eye" id="toggleNumber" aria-label="إظهار أو إخفاء رقم المحفظة">◉</button></span></div></section><section class="stats"><article class="stat"><label>الرصيد المعلّق</label><strong>— USD</strong></article><article class="stat"><label>إجمالي الإيداعات</label><strong>— USD</strong></article><article class="stat"><label>إجمالي السحوبات</label><strong>— USD</strong></article></section><section class="panel wallet-chart-panel" style="margin:18px 0;padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--line)"><div class="sectiontitle"><h2>النشاط المالي</h2><div class="wallet-periods" style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" data-wallet-period="daily" class="primary">يومي</button><button type="button" data-wallet-period="weekly" class="secondary">أسبوعي</button><button type="button" data-wallet-period="monthly" class="secondary">شهري</button><button type="button" data-wallet-period="yearly" class="secondary">سنوي</button></div></div><div id="walletChartBars" style="height:160px;display:flex;align-items:end;gap:7px;padding:12px 4px;border-bottom:1px solid var(--line)"><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i><i style="display:block;flex:1;height:5%;min-height:4px;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold),var(--sky,#3b86d6));opacity:.9"></i></div><p id="walletChartCaption" class="muted" style="margin-top:10px">جارٍ تحميل النشاط المالي…</p></section><div class="wallet-ad-wrap" style="display:flex;justify-content:center;margin:18px 0"><div style="width:300px;height:250px;max-width:100%;border:1px dashed var(--gold);border-radius:14px;display:grid;place-content:center;text-align:center;color:var(--muted);background:var(--panel2,#15243a)">مساحة إعلانية<small>300 × 250</small></div></div><div class="sectiontitle"><h2>الخدمات المالية</h2></div><section class="actions">'+[['＋','إضافة أموال','add-funds.html','إيداع رصيد في المحفظة'],['⇧','إرسال الأموال','send.html','تحويل إلى محفظة أخرى'],['⇩','سحب الأموال','withdraw.html','سحب إلى وسيلة دفع'],['↙','استلام الأموال','receive.html','استقبال التحويلات']].map(a=>'<a class="action" href="'+a[2]+'"><i>'+a[0]+'</i><b>'+a[1]+'</b><small>'+a[3]+'</small></a>').join("")+'</section><div class="sectiontitle"><h2>حركة الحساب</h2><a class="muted" href="transactions.html">عرض السجل</a></div><section class="grid2"><article class="panel"><h3>آخر العمليات</h3><div class="empty"><b>لا توجد عمليات مالية حتى الآن</b>سيظهر سجل معاملاتك هنا.</div></article><article class="panel"><h3>ملخص الحساب</h3><div class="securityline">عملة العرض الأساسية<small>الدولار الأمريكي (USD)</small></div><div class="securityline">العملة المحلية<small>'+currency+' · '+country+'</small></div></article></section>';}else{main.innerHTML='<div class="sectiontitle"><h2>'+title+'</h2></div>'+(content[page]||"");}}if(page==="transactions"){
+ const tbody=main?.querySelector(".tx tbody");
+ const rows=Array.isArray(walletSummary.history)?walletSummary.history.filter(item=>item.currency==="USD"):[];
+ if(tbody){
+  tbody.innerHTML="";
+  if(!rows.length){
+   const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="لا توجد معاملات مسجلة في السجل المتاح.";tr.appendChild(td);tbody.appendChild(tr);
+  }else{
+   const directions={credit:"إيداع",debit:"خصم",transfer_in:"تحويل وارد",transfer_out:"تحويل صادر",hold:"حجز",release:"تحرير"};
+   const statuses={posted:"مكتملة",pending:"قيد المعالجة",failed:"فشلت",reversed:"معكوسة",held:"معلّقة"};
+   rows.forEach(item=>{
+    const tr=document.createElement("tr");
+    const values=[item.created_at?new Date(item.created_at).toLocaleString(lang):"",directions[item.direction]||item.direction||"عملية",item.transaction_id||"",fmtAmount(item.amount,item.currency||"USD"),statuses[item.status]||item.status||"غير محدد"];
+    values.forEach(value=>{const td=document.createElement("td");td.textContent=String(value);tr.appendChild(td);});
+    tbody.appendChild(tr);
+   });
+  }
+ }
+}
+if(page==="receive"){
+ const input=main?.querySelector('input[readonly]');
+ if(input&&walletSummary.wallet_number)input.value=walletSummary.wallet_number;
+}
+if(main){
+ const readiness=document.createElement("div");
+ readiness.className="panel wallet-engine-status";
+ readiness.style.cssText="margin:0 0 16px;padding:12px 16px;border:1px solid #b78b43;border-radius:12px;background:#3a2c1722;color:inherit;line-height:1.8";
+ readiness.textContent="حالة المحرك المالي: رصيد USD ودفتر الأستاذ متصلان بقاعدة AQX. التحويلات داخل AQX متاحة؛ سحب Vodafone Cash يتطلب توثيق وسيلة السحب ومراجعة يدوية؛ الإيداع الخارجي غير مفعّل.";
+ main.prepend(readiness);
+ if(page==="statements"){const statementButton=main?.querySelector("button.primary");if(statementButton)statementButton.addEventListener("click",()=>{location.href="transactions.html";});}
+ if(["add-funds","exchange","beneficiaries","limits","profile","support"].includes(page)){
+  main.querySelectorAll("button.primary").forEach(button=>{
+   button.disabled=true;
+   button.textContent="غير متاح حاليًا";
+   button.style.opacity=".55";
+   button.style.cursor="not-allowed";
+  });
+ }
+}
+
+async function aqxWalletService(action,extra={}){
+ if(action==="transfer")return await aqxGateway("transfer",{recipient_wallet_code:extra.recipient_wallet_number||extra.recipient_wallet_code,amount:extra.amount,idempotency_key:extra.idempotency_key,note:extra.note||null});
+ if(action==="withdrawal_methods")return await aqxGateway("withdrawal_methods");
+ if(action==="request_withdrawal")return await aqxGateway("request_withdrawal",{amount:extra.amount,payout_method:extra.payout_method,destination:extra.destination,idempotency_key:extra.idempotency_key});
+ if(action==="statement")return await aqxGateway("statement",{limit:extra.limit||50,before:extra.before||null});
+ if(action==="withdrawal_destination_list"||action==="withdrawal_history")return [];
+ if(action==="withdrawal_destination_save"||action==="vodafone_withdrawal_request")throw new Error("FEATURE_NOT_AVAILABLE_IN_CURRENT_GATEWAY");
+ throw new Error("WALLET_FEATURE_NOT_AVAILABLE");
+}
+function aqxWalletNode(tag,cls,text){
+ const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;
+}
+function aqxWalletField(parent,labelText,type,placeholder){
+ const wrap=aqxWalletNode("div","field");wrap.append(aqxWalletNode("label","",labelText));
+ const input=aqxWalletNode("input");input.type=type;input.placeholder=placeholder||"";
+ if(type==="number"){input.min="0.01";input.step="0.01";}
+ wrap.append(input);parent.append(wrap);return input;
+}
+async function renderWalletPaymentMethods(){
+ main.replaceChildren();
+ const panel=aqxWalletNode("section","formcard");
+ panel.append(aqxWalletNode("h3","","وسائل السحب المتاحة"));
+ panel.append(aqxWalletNode("p","muted","الطرق الظاهرة هنا مفعّلة في إعدادات المحرك فقط؛ هذا لا يعني أن مزود الصرف الخارجي متصل أو أن الدفع آلي."));
+ const status=aqxWalletNode("p","muted","جارٍ تحميل الطرق…"),list=aqxWalletNode("div","tx-list");
+ panel.append(status,list);main.append(panel);
+ try{
+  const methods=await aqxWalletService("withdrawal_methods");
+  list.replaceChildren();const rows=Array.isArray(methods)?methods:[];
+  if(!rows.length){status.textContent="لا توجد طرق سحب مسجلة.";return;}
+  status.textContent="حالة الطرق من إعدادات المحفظة:";
+  rows.forEach(item=>{const line=aqxWalletNode("div","securityline");line.append(aqxWalletNode("b","",String(item.method||"طريقة سحب")));line.append(aqxWalletNode("small","",item.enabled===true?"مفعّلة في الإعدادات":"غير مفعّلة"));list.append(line);});
+ }catch(error){status.textContent="تعذر تحميل الطرق: "+error.message;}
+}
+async function renderWalletWithdraw(){
+ main.replaceChildren();
+ const panel=aqxWalletNode("section","formcard");
+ panel.append(aqxWalletNode("h3","","طلب سحب"));
+ panel.append(aqxWalletNode("p","muted","إرسال الطلب يحجز المبلغ وفق محرك المحفظة، ولا يعني تنفيذ تحويل خارجي تلقائي. تُشفّر بيانات الاستلام على الخادم قبل التخزين."));
+ const amount=aqxWalletField(panel,"مبلغ السحب (USD)","number","0.00");
+ const methodWrap=aqxWalletNode("div","field");methodWrap.append(aqxWalletNode("label","","وسيلة الاستلام"));
+ const method=aqxWalletNode("select");method.add(new Option("اختر وسيلة الاستلام",""));methodWrap.append(method);panel.append(methodWrap);
+ const destination=aqxWalletField(panel,"بيانات الاستلام","text","أدخل بيانات الاستلام");
+ const submit=aqxWalletNode("button","primary","إرسال طلب السحب");submit.type="button";panel.append(submit);
+ const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);main.append(panel);
+ let enabled=[];
+ try{const methods=await aqxWalletService("withdrawal_methods");enabled=(Array.isArray(methods)?methods:[]).filter(x=>x.enabled===true);enabled.forEach(x=>method.add(new Option(String(x.method),String(x.method))));if(!enabled.length){submit.disabled=true;status.textContent="لا توجد وسيلة سحب مفعّلة حاليًا.";}}
+ catch(error){submit.disabled=true;status.textContent="تعذر تحميل وسائل السحب: "+error.message;}
+ submit.addEventListener("click",async()=>{
+  const value=Number(amount.value),payoutMethod=method.value,dest=destination.value.trim();
+  if(!Number.isFinite(value)||value<=0){status.textContent="أدخل مبلغًا صحيحًا أكبر من صفر.";return;}
+  if(!enabled.some(x=>x.method===payoutMethod)){status.textContent="اختر وسيلة سحب مفعّلة.";return;}
+  if(dest.length<3||dest.length>1024){status.textContent="أدخل بيانات استلام صحيحة.";return;}
+  if(!window.confirm("تأكيد إرسال طلب سحب بقيمة "+value.toFixed(2)+" USD؟"))return;
+  submit.disabled=true;status.textContent="جارٍ إرسال طلب السحب…";
+  try{const result=await aqxWalletService("request_withdrawal",{amount:value,payout_method:payoutMethod,destination:dest,idempotency_key:crypto.randomUUID()});status.textContent="تم تسجيل طلب السحب "+(result?.withdrawal_request_id||"")+". الطلب بانتظار المراجعة.";amount.value="";destination.value="";}
+  catch(error){status.textContent=error.message==="PAYOUT_ENCRYPTION_NOT_CONFIGURED"?"السحب متوقف بأمان حتى إعداد مفتاح تشفير بيانات الاستلام.":"تعذر إرسال الطلب: "+error.message;submit.disabled=false;}
+ });
+}
+async function renderWalletSend(){
+ main.replaceChildren();
+ const panel=aqxWalletNode("section","formcard");
+ panel.append(aqxWalletNode("h3","","تحويل داخلي بين محافظ AQX"));
+ panel.append(aqxWalletNode("p","muted","التحويل بالدولار الأمريكي فقط. تأكد من رقم محفظة المستلم قبل التأكيد."));
+ const recipient=aqxWalletField(panel,"رقم محفظة المستلم","text","AQXW-XXXXXXXXXXXXXXXX");
+ const amount=aqxWalletField(panel,"المبلغ (USD)","number","0.00");
+ const note=aqxWalletField(panel,"ملاحظة اختيارية","text","ملاحظة التحويل");
+ const submit=aqxWalletNode("button","primary","مراجعة التحويل");submit.type="button";panel.append(submit);
+ const status=aqxWalletNode("p","muted","");status.setAttribute("role","status");panel.append(status);
+ main.append(panel);
+ submit.addEventListener("click",async()=>{
+  const wallet=recipient.value.trim().toUpperCase(),value=Number(amount.value),memo=note.value.trim();
+  if(!/^AQXW-[A-Z0-9]{16}$/.test(wallet)){status.textContent="رقم المحفظة غير صحيح.";return;}
+  if(!Number.isFinite(value)||value<=0){status.textContent="أدخل مبلغًا صحيحًا أكبر من صفر.";return;}
+  if(!window.confirm("تأكيد تحويل "+value.toFixed(2)+" USD إلى المحفظة "+wallet+"؟"))return;
+  submit.disabled=true;status.textContent="جارٍ تنفيذ التحويل…";
+  try{
+   const result=await aqxWalletService("transfer",{recipient_wallet_number:wallet,amount:value,currency_code:"USD",idempotency_key:crypto.randomUUID(),note:memo});
+   status.textContent="تم التحويل بنجاح. رقم العملية: "+(result.source_transaction_id||result.sender_transaction_id||"تم التسجيل");
+   recipient.value="";amount.value="";note.value="";
+   setTimeout(()=>location.reload(),900);
+  }catch(error){status.textContent=error.message==="insufficient_wallet_balance"?"الرصيد غير كافٍ.":"تعذر تنفيذ التحويل: "+error.message;submit.disabled=false;}
+ });
+}
+if(page==="send")await renderWalletSend();
+if(page==="payment-methods")await renderWalletPaymentMethods();
+if(page==="withdraw")await renderWalletWithdraw();
+const centralAccounts=(Array.isArray(walletSummary.accounts)?walletSummary.accounts:[]).filter(a=>a.scope==="central"&&a.status==="active");
+const walletAccount=centralAccounts.find(a=>a.currency==="USD")||null;
+const walletBalance=walletAccount?Number(walletAccount.balance||0):0;
+const walletCurrency=walletAccount?.currency||"غير محدد";
+const fmtAmount=(n,c)=>new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0))+" "+c;
+const balanceNode=main?.querySelector(".amount strong");
+if(balanceNode)balanceNode.textContent=fmtAmount(walletBalance,walletCurrency);
+const localEquivalent=main?.querySelector(".amount small");
+if(localEquivalent){localEquivalent.hidden=false;localEquivalent.textContent="سعر التحويل إلى "+currency+" غير متاح من محرك المحفظة حاليًا";}
+async function renderWalletChart(period){
+ const now=Date.now(),days=period==="daily"?1:period==="weekly"?7:period==="monthly"?30:365;
+ const rows=Array.isArray(walletSummary.history)?walletSummary.history:[];
+ const points=rows.filter(row=>row.created_at&&now-Date.parse(row.created_at)<=days*86400000);
+ const values=points.map(row=>Math.abs(Number(row.amount)||0)).slice(0,12).reverse();
+ const bars=Array.from(document.querySelectorAll("#walletChartBars i")),max=Math.max(0,...values);
+ bars.forEach((bar,index)=>{const value=values.length?values[Math.min(values.length-1,Math.floor(index*values.length/Math.max(1,bars.length))) ]||0:0;bar.style.height=(max?Math.max(5,value/max*100):5)+"%";bar.title=value.toFixed(2)+" USD";});
+ document.querySelectorAll("[data-wallet-period]").forEach(button=>{const active=button.dataset.walletPeriod===period;button.classList.toggle("primary",active);button.classList.toggle("secondary",!active);});
+ const caption=period==="daily"?"آخر 24 ساعة":period==="weekly"?"آخر 7 أيام":period==="monthly"?"آخر 30 يومًا":"آخر 12 شهرًا";
+ $("walletChartCaption").textContent=points.length?"النشاط خلال "+caption+" · عدد الحركات: "+points.length:"لا توجد بيانات نشاط لهذه الفترة.";
+}
+document.querySelectorAll("[data-wallet-period]").forEach(button=>button.addEventListener("click",()=>renderWalletChart(button.dataset.walletPeriod)));
+renderWalletChart("daily");
+const walletNumber=String(walletSummary.wallet_number||"");
+const numberNode=$("#walletNumber");
+if(numberNode){numberNode.dataset.full=walletNumber;numberNode.childNodes[0].textContent=walletNumber?"•••• •••• "+walletNumber.slice(-4)+" ":"غير متاح ";}
+const stats=main?.querySelectorAll(".stats .stat");
+if(stats?.length>=3){
+ const metrics=walletSummary.metrics||{};
+ const vals=[metrics.pending==null?"—":fmtAmount(metrics.pending,"USD"),metrics.total==null?"—":fmtAmount(metrics.total,"USD"),metrics.withdrawals==null?"—":fmtAmount(metrics.withdrawals,"USD")];
+ const labels=["الرصيد غير القابل للسحب","إجمالي الرصيد","إجمالي السحوبات"];
+ stats.forEach((node,i)=>{const label=node.querySelector("label"),value=node.querySelector("strong");if(label)label.textContent=labels[i];if(value)value.textContent=String(vals[i]);});
+}
+const historyRows=Array.isArray(walletSummary.history)?walletSummary.history:[];
+const recentBox=main?.querySelector(".grid2 .panel .empty");
+if(recentBox){
+ if(!historyRows.length){recentBox.innerHTML="<b>لا توجد معاملات مسجلة في السجل المتاح.</b>لم يتم إنشاء أي معاملات تجريبية.";}
+ else{
+  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const dir={credit:"إيداع",debit:"خصم",transfer_in:"تحويل وارد",transfer_out:"تحويل صادر",hold:"مبلغ معلّق",release:"تحرير مبلغ"};
+  const stat={posted:"مكتملة",pending:"قيد المعالجة",failed:"فشلت",reversed:"معكوسة",held:"معلّقة"};
+  recentBox.outerHTML='<div class="tx-list">'+historyRows.slice(0,5).map(x=>'<div class="securityline"><b>'+esc(dir[x.direction]||x.direction||"عملية")+'</b><small>'+esc(fmtAmount(x.amount,x.currency||walletCurrency))+' · '+esc(stat[x.status]||x.status||"غير محدد")+'<br>'+esc(x.created_at?new Date(x.created_at).toLocaleString(lang):"")+'</small></div>').join("")+'</div>';
+ }
+}
+let lastWalletValidation=Date.now(),walletValidationBusy=false;
+async function refreshWalletSession(){
+ if(walletValidationBusy||Date.now()-lastWalletValidation<240000)return;
+ walletValidationBusy=true;
+ try{
+  await aqxGateway("statement",{limit:1});
+  lastWalletValidation=Date.now();
+ }catch(e){console.warn("AQX wallet session refresh failed",e);}
+ finally{walletValidationBusy=false;}
+}
+["pointerdown","keydown","touchstart","scroll"].forEach(name=>document.addEventListener(name,refreshWalletSession,{passive:true}));
+const updateClock=()=>{const now=new Date();const d=new Intl.DateTimeFormat(navigator.language,{weekday:"long",year:"numeric",month:"long",day:"numeric",timeZone}).format(now);const t=new Intl.DateTimeFormat(navigator.language,{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone}).format(now);$("#sideDate").textContent=d;$("#sideTime").textContent=t;};updateClock();setInterval(updateClock,1000);const open=()=>body.classList.add("menuopen"),close=()=>body.classList.remove("menuopen");$("#openMenu").addEventListener("click",open);$("#close").addEventListener("click",close);$("#veil").addEventListener("click",close);document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});const toggle=$("#toggleNumber");if(toggle)toggle.addEventListener("click",()=>{const n=$("#walletNumber");const visible=n.dataset.visible==="1";n.dataset.visible=visible?"0":"1";n.childNodes[0].textContent=visible?"•••• •••• "+String(n.dataset.full||"").slice(-4)+" ":String(n.dataset.full||"")+" ";});const copy=$("#copyWallet");if(copy)copy.addEventListener("click",()=>{if(walletSummary.wallet_number)navigator.clipboard?.writeText(walletSummary.wallet_number);});body.style.visibility="visible";})().catch(error=>{console.error("AQX wallet access:",error);sessionStorage.removeItem("aqx_wallet_session_token");location.replace("wallet.html");});
