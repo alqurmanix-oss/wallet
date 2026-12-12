@@ -84,23 +84,6 @@ window.AQX_WALLET_LIVE = true;
     return token.split(".").length === 3 ? token : "";
   }
 
-  // A deposit tab may be opened separately from the authenticated wallet tab.
-  // Share only the active in-memory session through a nonce-bound same-origin channel.
-  try {
-    const depositHandoff = new BroadcastChannel("aqx-wallet-deposit-session-v1");
-    depositHandoff.addEventListener("message", event => {
-      const request = event.data;
-      if (!request || request.type !== "AQX_DEPOSIT_SESSION_REQUEST" ||
-          typeof request.nonce !== "string" || request.nonce.length > 128) return;
-      const accessToken = identityJwt();
-      const identitySession = sessionStorage.getItem("aqx_session_token") || "";
-      const walletSession = sessionStorage.getItem("aqx_wallet_session_token") || "";
-      if (!accessToken || identitySession.length < 20 || !/^[A-Za-z0-9_-]{40,64}$/.test(walletSession)) return;
-      depositHandoff.postMessage({ type: "AQX_DEPOSIT_SESSION_RESPONSE", nonce: request.nonce,
-        access_token: accessToken, aqx_session_token: identitySession, wallet_session_token: walletSession });
-    });
-  } catch { /* older browsers keep same-tab session behavior */ }
-
   let argon2ModulePromise;
   async function createArgon2idHash(password) {
     argon2ModulePromise ||= import("https://esm.sh/hash-wasm@4.13.0");
