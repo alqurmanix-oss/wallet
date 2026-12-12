@@ -97,6 +97,8 @@ button{font-family:inherit;cursor:pointer;border:0}input,select{font-family:inhe
 <button class="up" id="up" aria-label="للأعلى"><span>⌃</span><span style="margin-top:-8px">⌃</span></button>
 <script>
 (async()=>{'use strict';
+/* Render immediately; authentication may continue asynchronously on mobile browsers. */
+document.documentElement.classList.remove('pre');
 /* ===== إعدادات تربطها لاحقًا ===== */
 const CFG={DEV:false,EJECT:'index.html',WALLET:'wallet.html',
  CFG_PUB:'https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-vodafone-cash-public-config',
