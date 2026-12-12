@@ -121,7 +121,7 @@ document.documentElement.classList.remove('pre');
 ['contextmenu','dragstart','copy','cut'].forEach(e=>addEventListener(e,x=>{if(e==='copy'&&x.target.closest&&x.target.closest('input'))return;x.preventDefault()}));
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.ctrlKey&&['u','s','p'].includes(k))||(e.ctrlKey&&e.shiftKey&&['i','j','c'].includes(k)))e.preventDefault()});
 if(!CFG.DEV)setInterval(()=>{if(outerWidth-innerWidth>200||outerHeight-innerHeight>200)alarm()},1500);
-let idle,iw;const rs=e=>{if(e&&e.type==='mousemove'&&document.getElementById('idw'))return;clearTimeout(idle);clearTimeout(iw);const w=document.getElementById('idw');if(w)w.remove();iw=setTimeout(idleWarn,780000);idle=setTimeout(()=>{sessionStorage.removeItem('aqx_in');sessionStorage.removeItem('aqx_wallet_session_token');location.replace(CFG.WALLET)},900000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
+let idle,iw;const rs=()=>{clearTimeout(idle);clearTimeout(iw);const w=document.getElementById('idw');if(w)w.remove();iw=setTimeout(idleWarn,13*60*1000);idle=setTimeout(()=>{sessionStorage.removeItem('aqx_in');sessionStorage.removeItem('aqx_wallet_session_token');location.replace(CFG.WALLET)},15*60*1000)};['click','keydown','touchstart','pointerdown','pointermove','mousemove','scroll'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
 addEventListener('offline',()=>{});
 /* ===== المحرك: فودافون كاش مربوط فعليًا · باقي الوسائل تجريبية ===== */
 const WALLET_PUBLISHABLE_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
