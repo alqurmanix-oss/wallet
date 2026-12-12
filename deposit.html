@@ -103,13 +103,15 @@ if(!CFG.DEV)setInterval(()=>{if(outerWidth-innerWidth>200||outerHeight-innerHeig
 let idle;const rs=()=>{clearTimeout(idle);idle=setTimeout(()=>{sessionStorage.removeItem('aqx_in');location.replace(CFG.WALLET)},900000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
 addEventListener('offline',()=>{});
 /* ===== المحرك: فودافون كاش مربوط فعليًا · باقي الوسائل تجريبية ===== */
-const identityAuth=()=>{const token=sessionStorage.getItem('aqx_identity_access_token')||'';return token.split('.').length===3?{apikey:'sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_',Authorization:'Bearer '+token}:{apikey:'sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_'}};
+const WALLET_PUBLISHABLE_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
+const IDENTITY_PUBLISHABLE_KEY='sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_';
+const identityAuth=()=>{const token=sessionStorage.getItem('aqx_identity_access_token')||'';return token.split('.').length===3?{apikey:WALLET_PUBLISHABLE_KEY,Authorization:'Bearer '+token}:{apikey:WALLET_PUBLISHABLE_KEY}};
 const J=async(u,o={})=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);try{const r=await fetch(u,{...o,signal:c.signal,headers:{'Content-Type':'application/json',...CFG.HEAD,...(o.headers||{})}});const d=await r.json().catch(()=>({}));return{ok:r.ok&&d.ok!==false,d}}catch(e){return{ok:false,d:{},err:1}}finally{clearTimeout(t)}};
 const gw=(action,p={})=>{const walletSession=sessionStorage.getItem('aqx_wallet_session_token')||'';return J(CFG.GW,{method:'POST',headers:{...identityAuth(),...(walletSession?{'x-aqx-wallet-session':walletSession}:{})},body:JSON.stringify({action,...p})})};
 const pick=(d,...k)=>{if(!d)return;for(const o of [d,d.data,d.snapshot,d.wallet,d.result,d.data&&d.data.snapshot,d.data&&d.data.wallet])if(o&&typeof o==='object')for(const x of k)if(o[x]!=null)return o[x]};
 const GOOD=['completed','success','credited','verified','approved','matched','done'];
 const ENGINE={
- async cfg(){let r=await J(CFG.CFG_WALLET,{headers:{apikey:'sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_'}});if(!r.ok||!r.d.payment_number)r=await J(CFG.CFG_PUB,{headers:{apikey:'sb_publishable_4DCXObCqPUoNnI8ANOo8dA_nRAg0y5_'}});const marketRate=Number(await ENGINE.rate())||Number(r.d.usd_egp_rate)||0;return r.ok&&r.d.payment_number?{live:1,available:r.d.available===true,number:r.d.payment_number,min:+r.d.min_amount||5,rate:marketRate,rate_source:'AQX Market Data'}:{live:0}},
+ async cfg(){let r=await J(CFG.CFG_WALLET,{headers:{apikey:WALLET_PUBLISHABLE_KEY}});if(!r.ok||!r.d.payment_number)r=await J(CFG.CFG_PUB,{headers:{apikey:IDENTITY_PUBLISHABLE_KEY}});const marketRate=Number(await ENGINE.rate())||Number(r.d.usd_egp_rate)||0;return r.ok&&r.d.payment_number?{live:1,available:r.d.available===true,number:r.d.payment_number,min:+r.d.min_amount||5,rate:marketRate,rate_source:'AQX Market Data'}:{live:0}},
  async snapshot(){const r=await gw('snapshot');const amount=r.ok?pick(r.d,'available_balance','balance','balance_usd','usd_balance'):null;return amount!=null&&Number.isFinite(Number(amount))?{balance:Number(amount),restricted_balance:Number(pick(r.d,'restricted_balance')||0),total_balance:Number(pick(r.d,'total_balance')??Number(amount)+Number(pick(r.d,'restricted_balance')||0)),currency:pick(r.d,'currency')||'USD'}:null},
  async min(id){return M.find(m=>m[0]===id)[6]},
  async rate(){const r=await gw('deposit_fx_quote');const value=Number(pick(r.d,'rate')??pick(r.d?.data,'rate'));return r.ok&&value>0?value:0},
