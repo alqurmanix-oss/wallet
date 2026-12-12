@@ -336,9 +336,22 @@ function eject(msg){adT.forEach(t=>{clearTimeout(t);clearInterval(t)});clearTime
 $('#mn').onclick=()=>tg(!$('#sd').classList.contains('on'));$('#ov').onclick=()=>tg(false);
 function tg(o){$('#sd').classList.toggle('on',o);$('#ov').classList.toggle('on',o);if(o)beep(700,.06)}
 $('#um').onclick=$('#av').onclick=e=>{e.stopPropagation();$('#udd').classList.toggle('on');beep(640,.05)};
-/* ===== الشبكة: تغيّر الاتصال لا يؤثر على جلسة المستخدم ===== */
-addEventListener('offline',()=>{/* تبقى الجلسة محفوظة أثناء انقطاع الإنترنت */});
-addEventListener('online',()=>{/* استئناف الاتصال دون تسجيل خروج أو نافذة طرد */});
+/* ===== سياسة الشبكة: إنهاء الجلسة عند تغيّر الشبكة أو انقطاع الإنترنت ===== */
+let networkEnding=false;
+function terminateForNetwork(message){
+ if(networkEnding||sessionStorage.aqx_in!=='1')return;
+ networkEnding=true;
+ const m=modal('<div class="tick" style="background:linear-gradient(135deg,#ff7a59,#ff3b5c)">📡</div><h1>'+message+'</h1><p class="s">تم إنهاء الجلسة لأسباب أمنية. سجّل الدخول مرة أخرى للمتابعة.</p>',1);
+ setTimeout(()=>{m.remove();eject(message+' تم إنهاء الجلسة.');},1200);
+}
+const cn=navigator.connection;
+let net0=cn?(cn.type||cn.effectiveType||''):'';
+if(cn)cn.addEventListener('change',()=>{
+ const next=cn.type||cn.effectiveType||'';
+ if(next!==net0){net0=next;terminateForNetwork('تم تغيير الشبكة');}
+});
+addEventListener('offline',()=>terminateForNetwork('انقطع اتصال الإنترنت'));
+addEventListener('online',()=>{/* لا يُعاد فتح جلسة تم إنهاؤها بسبب انقطاع الاتصال */});
 /* ===== تبويب واحد فقط ===== */
 const TID=Math.random().toString(36).slice(2);
 (function(){const k='aqx_tab',rd=()=>{try{return JSON.parse(L[k]||'null')}catch(e){return null}},o=rd();
@@ -380,8 +393,16 @@ up.onclick=()=>{up.classList.add('fl');for(let i=0;i<26;i++)setTimeout(()=>beep(
 function toastAd(){toast('📢 <b>إعلان</b><br>أعلن لدينا: مساحة إشعارات مدفوعة تصل لكل مستخدمي AQX.');beep(1200,.1)}
 function popAd(){const d=8,m=modal(`<small style="color:var(--mut)">إعلان · يُغلق تلقائيًا عند اكتمال الشريط</small><div style="margin-top:10px">${ad(300,250)}</div><div class="adpb" style="--d:${d}s"><i></i></div>`,1);setTimeout(()=>m.remove(),d*1000)}
 function fullAd(){const d=6,f=document.createElement('div');f.className='mv';f.style.cssText='z-index:300;background:linear-gradient(135deg,#e8eaff,#fff4d6)';f.innerHTML=`<div style="width:100%;max-width:560px;text-align:center"><small style="color:var(--mut)">إعلان بملء الشاشة</small>${ad(560,420).replace('height:420px','height:60vh')}<div class="adpb" style="--d:${d}s"><i></i></div><button class="btn hide" id="fx" style="margin-top:14px">متابعة إلى المحفظة</button></div>`;document.body.appendChild(f);setTimeout(()=>{const x=f.querySelector('#fx');x.classList.remove('hide');x.onclick=()=>f.remove()},d*1000)}
-/* ===== استئناف الجلسة وعدّاد التحديث ===== */
-if(sessionStorage.aqx_in==='1'&&L.aqx_h){sessionStorage.aqx_rl=0;enter(true)}
+/* ===== استئناف الجلسة: السماح بثلاث عمليات تحديث فقط ===== */
+if(sessionStorage.aqx_in==='1'&&L.aqx_h){
+ const nav=performance.getEntriesByType('navigation')[0];
+ if(nav&&nav.type==='reload'){
+  const refreshes=(parseInt(sessionStorage.aqx_rl||'0',10)||0)+1;
+  sessionStorage.aqx_rl=String(refreshes);
+  if(refreshes>3)eject('تم إنهاء الجلسة بعد تجاوز الحد المسموح: 3 مرات تحديث.');
+  else enter(true);
+ }else enter(true);
+}
 })();
 </script>
 </body>
