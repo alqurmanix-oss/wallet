@@ -287,7 +287,7 @@ window.addEventListener('message',e=>{
  if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>128)return;
  const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
  const identitySession=sessionStorage.getItem('aqx_session_token')||'';
- if(accessToken.split('.').length!==3||identitySession.length<20)return;
+ if(identitySession.length<20)return;
  e.source.postMessage({type:'AQX_DEPOSIT_SESSION_RESPONSE',nonce:request.nonce,access_token:accessToken,aqx_session_token:identitySession},e.origin);
 });
 window.addEventListener('message',e=>{
@@ -307,7 +307,7 @@ try{
   if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>128)return;
   const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
   const identitySession=sessionStorage.getItem('aqx_session_token')||'';
-  if(accessToken.split('.').length!==3||identitySession.length<20)return;
+  if(identitySession.length<20)return;
   depositChannel.postMessage({type:'AQX_DEPOSIT_SESSION_RESPONSE',nonce:request.nonce,access_token:accessToken,aqx_session_token:identitySession});
  });
 }catch(e){}
