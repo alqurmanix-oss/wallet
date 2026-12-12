@@ -282,6 +282,15 @@ $('#fl').innerHTML=[['السياسات والأحكام','terms.html'],['الخ�
 function tick(){const n=new Date(),a=$('#cd'),b=$('#ct');if(a)a.textContent=new Intl.DateTimeFormat('ar-EG',{timeZone:TZ,dateStyle:'full'}).format(n);if(b)b.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,timeStyle:'medium'}).format(n)+' · '+TZ}
 /* ===== رصيد المحفظة الفعلي من بوابة AQX ===== */
 window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||!e.source||e.source===window)return;
+ const request=e.data;
+ if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>128)return;
+ const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
+ const identitySession=sessionStorage.getItem('aqx_session_token')||'';
+ if(accessToken.split('.').length!==3||identitySession.length<20)return;
+ e.source.postMessage({type:'AQX_DEPOSIT_SESSION_RESPONSE',nonce:request.nonce,access_token:accessToken,aqx_session_token:identitySession},e.origin);
+});
+window.addEventListener('message',e=>{
  if(e.origin!=='https://id.alqurmanix.com'||e.source!==window.opener)return;
  const d=e.data;
  if(!d||d.type!=='AQX_WALLET_IDENTITY_HANDOFF'||typeof d.access_token!=='string'||d.access_token.split('.').length!==3||typeof d.aqx_session_token!=='string'||d.aqx_session_token.length<20)return;
