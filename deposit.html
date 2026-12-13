@@ -208,9 +208,34 @@ const refreshStoredIdentityToken=async()=>{
  }
  return '';
 };
+const requestLiveWalletIdentity=async()=>{
+ if(!enteredFromWallet||typeof BroadcastChannel!=='function')return null;
+ return new Promise(resolve=>{
+  const nonce='dep-live-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  let channel=null,done=false;
+  const finish=value=>{if(done)return;done=true;clearTimeout(timer);try{channel&&channel.close()}catch(_){}resolve(value||null)};
+  const timer=setTimeout(()=>finish(null),3000);
+  try{
+   channel=new BroadcastChannel('aqx-wallet-deposit-session-v1');
+   channel.onmessage=e=>{
+    const x=e.data;
+    if(!x||x.type!=='AQX_DEPOSIT_SESSION_RESPONSE'||x.nonce!==nonce||!validJwt(x.access_token))return;
+    finish({access_token:x.access_token,aqx_session_token:typeof x.aqx_session_token==='string'?x.aqx_session_token:'',wallet_session_token:typeof x.wallet_session_token==='string'?x.wallet_session_token:''});
+   };
+   channel.postMessage({type:'AQX_DEPOSIT_SESSION_REQUEST',nonce});
+  }catch(_){finish(null)}
+ });
+};
 const requestDepositIdentityToken=async(interactive=false,force=false)=>{
  const local=readIdentity(),localSession=sessionStorage.getItem('aqx_session_token')||'',localWallet=sessionStorage.getItem('aqx_wallet_session_token')||'';
  const sessionOK=/^[A-Za-z0-9_-]{20,512}$/.test(localSession);
+ const live=await requestLiveWalletIdentity();
+ if(live&&validJwt(live.access_token)){
+  if(live.aqx_session_token)sessionStorage.setItem('aqx_session_token',live.aqx_session_token);
+  if(live.wallet_session_token)sessionStorage.setItem('aqx_wallet_session_token',live.wallet_session_token);
+  sessionStorage.setItem('aqx_identity_access_token',live.access_token);
+  return live;
+ }
  if(validJwt(local)&&!force)return{access_token:local,aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet};
  const refreshed=await refreshStoredIdentityToken();
  if(validJwt(refreshed))return{access_token:refreshed,aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet};
