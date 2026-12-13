@@ -110,8 +110,8 @@ const beep=(f=660,t=.12,ty='sine',v=.12)=>{try{const c=ac(),o=c.createOscillator
 const chime=()=>[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>beep(f,.4,'triangle',.14),i*110));
 function say(t){if(mute||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().filter(x=>/^ar/i.test(x.lang)),f=v.find(x=>/hoda|salma|laila|zira|noura|amira|sara|hala|mariam|female/i.test(x.name))||v.find(x=>!/maged|naayf|tarik|hamed|male/i.test(x.name))||v[0];if(f)u.voice=f;u.pitch=1.3;u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
 /* ===== حارس الدخول والحماية ===== */
-function alarm(){document.documentElement.className='';document.body.style.visibility='visible';document.body.innerHTML='<div class="alarm"><div style="font-size:80px">🚨</div><h1 style="font-size:clamp(28px,7vw,60px)">وصول غير مصرّح به</h1><p style="font-size:20px;margin-top:10px;line-height:2">تم رصد محاولة دخول أو عبث بالصفحة. سُجّلت المحاولة وسيتم إخراجك فورًا.</p></div>';
- try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start();let k=0;setInterval(()=>o.frequency.value=k++%2?600:1100,350)}catch(e){}setTimeout(()=>location.replace(CFG.EJECT),3600)}
+function alarm(delay=3600){document.documentElement.className='';document.body.style.visibility='visible';document.body.innerHTML='<div class="alarm"><div style="font-size:80px">🚨</div><h1 style="font-size:clamp(28px,7vw,60px)">وصول غير مصرّح به</h1><p style="font-size:20px;margin-top:10px;line-height:2">تم رصد محاولة دخول أو عبث بالصفحة. سُجّلت المحاولة وسيتم إخراجك فورًا.</p></div>';
+ try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start();let k=0;setInterval(()=>o.frequency.value=k++%2?600:1100,350)}catch(e){}setTimeout(()=>location.replace(CFG.EJECT),delay)}
 let ok=window.top===window.self;
 if(!ok){alarm();return;}
 if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
@@ -158,8 +158,7 @@ $('#balcard').onclick=e=>{if(e.target.id==='rfb'){bl=1;rb();loadBal();beep(800,.
 
 const accessCheck=await gw('deposit_access_check');
 if(!accessCheck.ok||accessCheck.d?.data?.authenticated!==true){
- document.documentElement.classList.remove('pre');
- document.body.innerHTML='<main style="max-width:520px;margin:12vh auto;padding:28px;background:#fff;border-radius:24px;font-family:Arial,sans-serif;text-align:center;color:#16204A"><h2>تعذر التحقق من تسجيل الدخول</h2><p style="line-height:2">يلزم وجود تسجيل دخول صحيح بالحساب الموحد لمتابعة الإيداع.</p><a href="wallet.html" style="display:inline-block;padding:13px 22px;background:#5B4BFF;color:#fff;border-radius:14px;text-decoration:none">العودة إلى المحفظة</a></main>';
+ alarm(450);
  return;
 }
 rb();ENGINE.rate().then(r=>{FX=r;rb()});loadBal();
