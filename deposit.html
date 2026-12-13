@@ -152,7 +152,7 @@ if(!ok){sessionStorage.removeItem('aqx_wallet_deposit_authorized');location.repl
 document.documentElement.classList.remove('pre');
 ['contextmenu','dragstart','copy','cut'].forEach(e=>addEventListener(e,x=>{if(e==='copy'&&x.target.closest&&x.target.closest('input'))return;x.preventDefault()}));
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.ctrlKey&&['u','s','p'].includes(k))||(e.ctrlKey&&e.shiftKey&&['i','j','c'].includes(k)))e.preventDefault()});
-if(!CFG.DEV)setInterval(()=>{if(outerWidth-innerWidth>200||outerHeight-innerHeight>200)alarm()},1500);
+// لا نستخدم فروق أبعاد نافذة المتصفح كدليل عبث؛ فهي تختلف طبيعيًا على الهواتف وتسبب طردًا كاذبًا.
 let idle,iw,offlineLocked=false,networkRedirecting=false;
 const clearDepositSession=()=>{['aqx_in','aqx_wallet_session_token','aqx_identity_access_token','aqx_wallet_identity_jwt','aqx_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_authorized','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k))};
 const goIdentityLogin=reason=>{if(networkRedirecting)return;networkRedirecting=true;clearTimeout(idle);clearTimeout(iw);clearDepositSession();try{sessionStorage.setItem('aqx_deposit_logout_reason',reason||'session-ended')}catch(_){}location.replace(IDENTITY_LOGIN)};
