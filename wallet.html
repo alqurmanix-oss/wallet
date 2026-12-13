@@ -184,6 +184,7 @@ let AC;
 const beep=(f=660,t=.12,ty='sine',v=.15)=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t);o.stop(AC.currentTime+t)}catch(e){}};
 function redirectToIdentity(reason='يلزم تسجيل الدخول بالحساب الموحد'){
  try{if(window.opener)window.opener.postMessage({type:'AQX_WALLET_AUTH_REQUIRED',reason},'https://id.alqurmanix.com')}catch(_){}
+ ['aqx_in','aqx_wallet_session_token','aqx_wallet_session_id','aqx_identity_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k));
  if(!navigator.onLine){
   document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6ff;color:#16204a;font-family:Tahoma;text-align:center"><section><h2>تم قفل المحفظة</h2><p>انقطع الاتصال. لن تُفتح المحفظة مجددًا. عند عودة الإنترنت سيتم تحويلك تلقائيًا إلى الحساب الموحد.</p></section></main>';
   addEventListener('online',()=>location.replace(IDENTITY_HOME),{once:true});
@@ -314,13 +315,13 @@ async function openWalletFromIdentity(d){
  sessionStorage.setItem('aqx_wallet_session_id',String(opened.result.data.session_id||''));
  enter(true);
  const valid=await loadActualBalance();
- if(!valid)eject('تعذر التحقق من جلسة المحفظة أو بيانات الحساب.');
+ if(!valid){await eject('تعذر التحقق من جلسة المحفظة أو بيانات الحساب.');return;}
+ if(d.nonce&&window.opener)window.opener.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:d.nonce,verified:true},'https://id.alqurmanix.com');
 }
 window.addEventListener('message',e=>{
  if(e.origin!=='https://id.alqurmanix.com'||e.source!==window.opener)return;
  const d=e.data;
  if(!d||d.type!=='AQX_WALLET_IDENTITY_HANDOFF'||typeof d.access_token!=='string'||d.access_token.split('.').length!==3||typeof d.aqx_session_token!=='string'||!/^[A-Za-z0-9_-]{40,64}$/.test(d.aqx_session_token))return;
- if(d.nonce&&typeof d.nonce==='string')window.opener.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:d.nonce},'https://id.alqurmanix.com');
  openWalletFromIdentity(d);
 });
 async function resumeWalletAfterReload(){
