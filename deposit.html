@@ -96,6 +96,7 @@ button{font-family:inherit;cursor:pointer;border:0}input,select{font-family:inhe
 </main>
 <button class="up" id="up" aria-label="للأعلى"><span>⌃</span><span style="margin-top:-8px">⌃</span></button>
 <script>
+;(async()=>{
 (async()=>{'use strict';
 /* ===== إعدادات تربطها لاحقًا ===== */
 const CFG={DEV:false,EJECT:'https://id.alqurmanix.com/login.html',WALLET:'wallet.html',
@@ -241,6 +242,7 @@ function idleWarn(){const v=sheet(`<div class="res"><div class="nof" style="back
 /* ===== سهم الصعود (صوت سحّاب) ===== */
 const up=$('#up');addEventListener('scroll',()=>up.classList.toggle('on',scrollY>300),{passive:true});
 up.onclick=()=>{up.classList.add('fl');for(let i=0;i<26;i++)setTimeout(()=>beep(260+i*34+(i%2)*60,.025,'square',.05),i*16);scrollTo({top:0,behavior:'smooth'});setTimeout(()=>up.classList.remove('fl'),700)};
+})();
 })();
 </script>
 </body>
