@@ -98,7 +98,7 @@ button{font-family:inherit;cursor:pointer;border:0}input,select{font-family:inhe
 <script>
 (async()=>{'use strict';
 /* ===== إعدادات تربطها لاحقًا ===== */
-const CFG={DEV:false,EJECT:'https://id.alqurmanix.com/login.html',WALLET:'wallet.html',
+const CFG={DEV:false,WALLET:'wallet.html',
  CFG_PUB:'https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-vodafone-cash-public-config',
  CFG_WALLET:'https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-deposit-config',
  GW:'https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway',
@@ -109,18 +109,11 @@ let AC,mute=false;const ac=()=>AC=AC||new(window.AudioContext||window.webkitAudi
 const beep=(f=660,t=.12,ty='sine',v=.12)=>{try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(c.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,c.currentTime+t);o.stop(c.currentTime+t)}catch(e){}};
 const chime=()=>[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>beep(f,.4,'triangle',.14),i*110));
 function say(t){if(mute||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().filter(x=>/^ar/i.test(x.lang)),f=v.find(x=>/hoda|salma|laila|zira|noura|amira|sara|hala|mariam|female/i.test(x.name))||v.find(x=>!/maged|naayf|tarik|hamed|male/i.test(x.name))||v[0];if(f)u.voice=f;u.pitch=1.3;u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
-/* ===== حارس الدخول والحماية ===== */
-function alarm(delay=450,target=CFG.EJECT){document.documentElement.className='';document.body.style.visibility='visible';document.body.innerHTML='<div class="alarm"><div style="font-size:80px">🚨</div><h1 style="font-size:clamp(28px,7vw,60px)">وصول غير مصرّح به</h1><p style="font-size:20px;margin-top:10px;line-height:2">تم رصد محاولة دخول أو عبث بالصفحة. سُجّلت المحاولة وسيتم إخراجك فورًا.</p></div>';
- try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start();let k=0;setInterval(()=>o.frequency.value=k++%2?600:1100,350)}catch(e){}setTimeout(()=>location.replace(target),delay)}
-let ok=window.top===window.self;
-if(!ok){alarm();return;}
-if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
-if(!ok){/* افتح صفحة الإيداع عند الدخول المباشر؛ تظل عمليات المحفظة محكومة بتحقق الخادم والجلسة */}
+/* ===== فتح صفحة الإيداع مباشرة دون طرد أو تحويل تلقائي ===== */
 document.documentElement.classList.remove('pre');
 ['contextmenu','dragstart','copy','cut'].forEach(e=>addEventListener(e,x=>{if(e==='copy'&&x.target.closest&&x.target.closest('input'))return;x.preventDefault()}));
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.ctrlKey&&['u','s','p'].includes(k))||(e.ctrlKey&&e.shiftKey&&['i','j','c'].includes(k)))e.preventDefault()});
-if(!CFG.DEV)setInterval(()=>{if(outerWidth-innerWidth>200||outerHeight-innerHeight>200)alarm()},1500);
-let idle,iw;const rs=e=>{if(e&&e.type==='mousemove'&&document.getElementById('idw'))return;clearTimeout(idle);clearTimeout(iw);const w=document.getElementById('idw');if(w)w.remove();iw=setTimeout(idleWarn,780000);idle=setTimeout(()=>{sessionStorage.removeItem('aqx_in');sessionStorage.removeItem('aqx_wallet_session_token');alarm(450,CFG.EJECT)},900000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
+let iw;const rs=()=>{clearTimeout(iw);const w=document.getElementById('idw');if(w)w.remove();iw=setTimeout(idleWarn,780000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
 addEventListener('offline',()=>{});
 /* ===== المحرك: فودافون كاش مربوط فعليًا · باقي الوسائل تجريبية ===== */
 const WALLET_PUBLISHABLE_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
@@ -156,11 +149,7 @@ function rb(){$('#balc').textContent='💰 رصيدك: '+(bl?'…':S?usd(S.a):'�
 async function loadBal(){const b=await ENGINE.snapshot();if(b){S={a:b.balance,r:b.restricted_balance,t:b.total_balance,c:b.currency};bal=S.a;snapErr=''}else snapErr=ENGINE.err||(hasTok()?'خطأ غير معروف':'لا توجد جلسة هوية، سجّل الدخول من المحفظة');bl=0;rb()}
 $('#balcard').onclick=e=>{if(e.target.id==='rfb'){bl=1;rb();loadBal();beep(800,.06)}};
 
-const accessCheck=await gw('deposit_access_check');
-if(!accessCheck.ok||accessCheck.d?.data?.authenticated!==true){
- alarm(450,CFG.EJECT);
- return;
-}
+/* فتح الواجهة مباشرة؛ تظل صلاحية تنفيذ العمليات والتحقق من الجلسة داخل محرك الخادم. */
 rb();ENGINE.rate().then(r=>{FX=r;rb()});loadBal();
 /* ===== الوسائل (30) ===== [id,اسم,EN,تصنيف,لون,رمز,حد أدنى,مفعّل,نوع,تصميم] ===== */
 const M=[['binance','باينس','Binance','c','#F0B90B','◆',10,0,'crypto','b'],['vodafone','فودافون كاش','Vodafone Cash','w','#E60000','V',5,1,'phone','v'],['payoneer','بايونير','Payoneer','b','#FF4800','P',20,0,'email','c'],['paypal','باي بال','PayPal','b','#003087','Pp',10,0,'email','c'],['webmoney','ويب موني','WebMoney','w','#1E73BE','WM',10,0,'wallet','c'],['payeer','باير','Payeer','w','#2B7CD3','P',10,0,'wallet','c'],['skrill','سكريل','Skrill','w','#862165','S',10,0,'email','c'],['fawry','فوري','Fawry','w','#F9B000','F',5,0,'phone','v'],['orange','أورنج كاش','Orange Cash','w','#FF7900','O',5,0,'phone','v'],['etisalat','اتصالات كاش','e& Cash','w','#00A651','e&',5,0,'phone','v'],['we','وي كاش','WE Pay','w','#5B2C83','WE',5,0,'phone','v'],['bankak','بنكك','Bankak','b','#0B7A4B','BK',10,0,'bank','c'],['neo','المشرق نيو','Mashreq Neo','b','#F4442E','N',10,0,'bank','c'],['neteller','نتلر','Neteller','w','#83BA3B','N',10,0,'email','c'],['pm','بيرفكت موني','Perfect Money','w','#D32F2F','PM',10,0,'wallet','c'],['advcash','ادف كاش','AdvCash','w','#2E9E4F','A',10,0,'wallet','c'],['wise','وايز','Wise','b','#4DA82A','W',20,0,'email','c'],['revolut','ريفولوت','Revolut','b','#0666EB','R',20,0,'bank','c'],['card','فيزا / ماستركارد','Visa · Mastercard','k','#1A1F71','VISA',10,0,'card','c'],['apple','آبل باي','Apple Pay','k','#555B66','Pay',10,0,'card','c'],['gpay','جوجل باي','Google Pay','k','#4285F4','G',10,0,'card','c'],['stc','إس تي سي باي','STC Pay','w','#4F008C','stc',10,0,'phone','v'],['instapay','انستا باي','InstaPay','b','#6A2C91','IP',5,0,'phone','v'],['bybit','بايبت','Bybit','c','#F7A600','By',10,0,'crypto','b'],['okx','أو كي إكس','OKX','c','#2D3142','OKX',10,0,'crypto','b'],['usdt','USDT (TRC20)','Tether','c','#26A17B','₮',10,0,'crypto','b'],['btc','بيتكوين','Bitcoin','c','#F7931A','₿',20,0,'crypto','b'],['eth','إيثريوم','Ethereum','c','#627EEA','Ξ',20,0,'crypto','b'],['wu','ويسترن يونيون','Western Union','b','#E0B800','WU',50,0,'bank','c'],['mg','موني جرام','MoneyGram','b','#D7282F','MG',50,0,'bank','c']];
