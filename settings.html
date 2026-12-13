@@ -57,7 +57,7 @@ footer{text-align:center;color:#98a1b3;font-size:10px;margin-top:22px}
 document.getElementById('returnWallet').addEventListener('click',function(event){
  try{
   const previous=new URL(document.referrer);
-  if(previous.origin===location.origin&&/\\/wallet\\.html$/.test(previous.pathname)&&history.length>1){
+  if(previous.origin===location.origin&&previous.pathname.endsWith('/wallet.html')&&history.length>1){
    event.preventDefault();
    history.back();
   }
