@@ -143,9 +143,10 @@ if(enteredFromWallet){
  if(handoff.wallet_session_token)sessionStorage.setItem('aqx_wallet_session_token',handoff.wallet_session_token);
  if(validJwt(readIdentity())||/^[A-Za-z0-9_-]{40,64}$/.test(sessionStorage.getItem('aqx_session_token')||''))sessionStorage.setItem('aqx_in','1');
 }
+/* السماح بفتح واجهة الإيداع بعد إثبات الدخول من المحفظة؛
+   تظل كل طلبات الرصيد والمعاملات محمية برمز AQX Identity في بوابة الخادم. */
 let ok=enteredFromWallet
- &&sessionStorage.getItem('aqx_wallet_deposit_authorized')!=='blocked'
- &&(validJwt(readIdentity())||/^[A-Za-z0-9_-]{40,64}$/.test(sessionStorage.getItem('aqx_session_token')||''));
+ &&sessionStorage.getItem('aqx_wallet_deposit_authorized')!=='blocked';
 if(window.top!==window.self)ok=false;
 if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
 if(!ok){sessionStorage.removeItem('aqx_wallet_deposit_authorized');location.replace(IDENTITY_LOGIN);return}
