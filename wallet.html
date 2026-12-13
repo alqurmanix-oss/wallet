@@ -288,12 +288,12 @@ try{
   if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>100)return;
   const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
   const serviceSession=sessionStorage.getItem('aqx_session_token')||'';
-  if(accessToken.split('.').length!==3||!/^[A-Za-z0-9_-]{40,64}$/.test(serviceSession))return;
+  if(accessToken.split('.').length!==3)return;
   depositSessionChannel.postMessage({
    type:'AQX_DEPOSIT_SESSION_RESPONSE',
    nonce:request.nonce,
    access_token:accessToken,
-   aqx_session_token:serviceSession,
+   aqx_session_token:/^[A-Za-z0-9_-]{40,64}$/.test(serviceSession)?serviceSession:'',
    wallet_session_token:sessionStorage.getItem('aqx_wallet_session_token')||''
   });
  };
