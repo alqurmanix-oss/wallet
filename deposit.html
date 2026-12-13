@@ -137,12 +137,12 @@ let FXc={v:0,t:0};
 const GOOD=['completed','success','credited','verified','approved','matched','done'];
 const ENGINE={
  async cfg(){let r=await J(CFG.CFG_WALLET,{headers:{apikey:WALLET_PUBLISHABLE_KEY}});if(!r.ok||!r.d.payment_number)r=await J(CFG.CFG_PUB,{headers:{apikey:IDENTITY_PUBLISHABLE_KEY}});const marketRate=Number(await ENGINE.rate())||Number(r.d.usd_egp_rate)||0;return r.ok&&r.d.payment_number?{live:1,available:r.d.available===true,number:r.d.payment_number,min:+r.d.min_amount||5,rate:marketRate,rate_source:'AQX Market Data'}:{live:0}},
- async snapshot(){const r=await gw('snapshot');ENGINE.st=r.st;ENGINE.err=r.ok?'':String(r.code||('HTTP '+r.st)).slice(0,90);const a=r.ok?pick(r.d,'available_balance','balance','balance_usd'):null;if(a==null||!Number.isFinite(Number(a)))return null;const rs=Number(pick(r.d,'restricted_balance')||0);return{balance:Number(a),restricted_balance:rs,total_balance:Number(pick(r.d,'total_balance')??Number(a)+rs),currency:pick(r.d,'currency')||'USD'}},
+ walletId:null,async snapshot(){const r=await gw('snapshot');ENGINE.st=r.st;ENGINE.err=r.ok?'':String(r.code||('HTTP '+r.st)).slice(0,90);const a=r.ok?pick(r.d,'available_balance','balance','balance_usd'):null;if(a==null||!Number.isFinite(Number(a)))return null;ENGINE.walletId=pick(r.d,'wallet_id')||null;const rs=Number(pick(r.d,'restricted_balance')||0);return{balance:Number(a),restricted_balance:rs,total_balance:Number(pick(r.d,'total_balance')??Number(a)+rs),currency:pick(r.d,'currency')||'USD'}},
  async min(id){return M.find(m=>m[0]===id)[6]},
  async rate(force){if(!force&&FXc.v&&Date.now()-FXc.t<300000)return FXc.v;for(let i=0;i<3;i++){const r=await gw('deposit_fx_quote',i?{pair:'EGP/USD',method:'vodafone_cash'}:{});const v=fxFrom(r.d);if(r.ok&&v>0){FXc={v,t:Date.now()};return v}ENGINE.fxErr=String(r.code||('HTTP '+r.st)).slice(0,90);await sleep(600)}return 0},
  async confirm(p){
   if(p.id==='vodafone'){
-   const r=await gw('vodafone_cash_deposit',{sender_phone:p.from,...(Number(p.amountEgp)>0?{amount_egp:Number(p.amountEgp).toFixed(2)}:{amount_usd:Number(p.amount).toFixed(2)})},75000);const d=r.d;
+   const r=await gw('vodafone_cash_deposit',{wallet_id:ENGINE.walletId,sender_phone:p.from,...(Number(p.amountEgp)>0?{amount_egp:Number(p.amountEgp).toFixed(2)}:{amount_usd:Number(p.amount).toFixed(2)})},75000);const d=r.d;
    return{ok:r.ok&&d.ok===true,err:r.err,timeout:r.timeout,code:r.code||pick(d,'error','message','reason'),status:r.st,pending:pick(d,'status')==='pending'||d.pending===true,base_amount:Number(pick(d,'base_amount')||p.amount),bonus_amount:Number(pick(d,'bonus_amount')||0),credited:Number(pick(d,'credited_amount','amount_usd')||p.amount),balance:pick(d,'available_balance','balance'),restricted_balance:pick(d,'restricted_balance'),total_balance:pick(d,'total_balance')};
   }
   return{ok:false,err:1,code:'METHOD_NOT_LIVE'}},
