@@ -304,8 +304,8 @@ document.addEventListener('click',event=>{
  if(!link)return;
  event.preventDefault();
  sessionStorage.setItem('aqx_wallet_deposit_entry',String(Date.now()));
- const opened=window.open(link.href,'_blank');
- if(!opened)sessionStorage.removeItem('aqx_wallet_deposit_entry');
+ // افتح الإيداع في نفس التبويب للحفاظ على جلسة المحفظة نفسها دون نسخها إلى تبويب جديد.
+ window.location.assign(link.href);
 });
 /* ===== رصيد المحفظة الفعلي من بوابة AQX ===== */
 window.addEventListener('message',e=>{
