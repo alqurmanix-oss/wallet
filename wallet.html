@@ -202,8 +202,6 @@ const bot=el=>el.closest('.card').querySelector('[data-bot]').classList.contains
 /* ===== عين الإظهار ===== */
 $$('[data-eye]').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.eye);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁️':'🙈';beep(500,.05)});
 /* ===== بوابة الحساب الموحد ===== */
-const name=new URLSearchParams(location.search).get('u')||L.aqx_name||'عميلنا الكريم';
-const show=id=>{['gate','create','login','app'].forEach(x=>$('#'+x).classList.toggle('hide',x!==id));scrollTo(0,0)};
 show('gate');
 $('#gT').textContent='التحقق من حساب AQX الموحد';
 $('#gP').textContent='لا تُفتح المحفظة إلا بعد اعتماد جلسة الحساب الموحد من محرك AQX.';
@@ -340,7 +338,7 @@ async function resumeWalletAfterReload(){
  if(!valid)eject('الجلسة غير صالحة. سجّل الدخول من الحساب الموحد.');
 }
 /* ===== دخول / طرد ===== */
-let lastActivityAt=Date.now(),lastTouchAt=0,lockI,adT=[],balanceRefreshTimer=0;
+let lastActivityAt=Date.now(),lastTouchAt=0;
 async function markWalletActivity(){
  lastActivityAt=Date.now();
  clearTimeout(lockI);
