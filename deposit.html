@@ -165,8 +165,9 @@ if(!navigator.onLine)lockForOffline();
 addEventListener('offline',lockForOffline);
 addEventListener('online',()=>{if(offlineLocked)goIdentityLogin('connection-restored-after-offline')});
 const net=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-let networkFingerprint=net?[net.type||'',net.effectiveType||''].join('|'):'';
-if(net&&typeof net.addEventListener==='function')net.addEventListener('change',()=>{const next=[net.type||'',net.effectiveType||''].join('|');if(networkFingerprint&&next!==networkFingerprint)goIdentityLogin('network-changed');networkFingerprint=next});
+// تغيّر جودة/سرعة الاتصال لا يعني تبديل الشبكة؛ نتجاهل effectiveType لتجنب الطرد الكاذب على الهواتف.
+let networkType=net&&typeof net.type==='string'?net.type:'';
+if(net&&typeof net.addEventListener==='function')net.addEventListener('change',()=>{const next=typeof net.type==='string'?net.type:'';if(networkType&&next&&networkType!==next)goIdentityLogin('network-changed');if(next)networkType=next});
 const identityExpiryCheck=setInterval(()=>{const jwt=readIdentity();if(jwt&&!validJwt(jwt))goIdentityLogin('identity-token-expired')},30000);
 
 /* ===== المحرك: فودافون كاش مربوط فعليًا · باقي الوسائل تجريبية ===== */
