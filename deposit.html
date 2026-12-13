@@ -96,10 +96,9 @@ button{font-family:inherit;cursor:pointer;border:0}input,select{font-family:inhe
 </main>
 <button class="up" id="up" aria-label="للأعلى"><span>⌃</span><span style="margin-top:-8px">⌃</span></button>
 <script>
-;(async()=>{
 (async()=>{'use strict';
 /* ===== إعدادات تربطها لاحقًا ===== */
-const CFG={DEV:false,EJECT:'https://id.alqurmanix.com/login.html',WALLET:'wallet.html',
+const CFG={DEV:false,EJECT:'index.html',WALLET:'wallet.html',
  CFG_PUB:'https://fkiokwwztbyztleeuwks.supabase.co/functions/v1/aqx-vodafone-cash-public-config',
  CFG_WALLET:'https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-deposit-config',
  GW:'https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway',
@@ -111,10 +110,18 @@ const beep=(f=660,t=.12,ty='sine',v=.12)=>{try{const c=ac(),o=c.createOscillator
 const chime=()=>[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>beep(f,.4,'triangle',.14),i*110));
 function say(t){if(mute||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().filter(x=>/^ar/i.test(x.lang)),f=v.find(x=>/hoda|salma|laila|zira|noura|amira|sara|hala|mariam|female/i.test(x.name))||v.find(x=>!/maged|naayf|tarik|hamed|male/i.test(x.name))||v[0];if(f)u.voice=f;u.pitch=1.3;u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
 /* ===== حارس الدخول والحماية ===== */
-function alarm(delay=3600,target=CFG.EJECT){document.documentElement.className='';document.body.style.visibility='visible';document.body.innerHTML='<div class="alarm"><div style="font-size:80px">🚨</div><h1 style="font-size:clamp(28px,7vw,60px)">وصول غير مصرّح به</h1><p style="font-size:20px;margin-top:10px;line-height:2">تم رصد محاولة دخول أو عبث بالصفحة. سُجّلت المحاولة وسيتم إخراجك فورًا.</p></div>';
- try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start();let k=0;setInterval(()=>o.frequency.value=k++%2?600:1100,350)}catch(e){}setTimeout(()=>location.replace(target),delay)}
-let ok=window.top===window.self;
-if(!ok){alarm();return;}
+function alarm(){document.documentElement.className='';document.body.style.visibility='visible';document.body.innerHTML='<div class="alarm"><div style="font-size:80px">🚨</div><h1 style="font-size:clamp(28px,7vw,60px)">وصول غير مصرّح به</h1><p style="font-size:20px;margin-top:10px;line-height:2">تم رصد محاولة دخول أو عبث بالصفحة. سُجّلت المحاولة وسيتم إخراجك فورًا.</p></div>';
+ try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start();let k=0;setInterval(()=>o.frequency.value=k++%2?600:1100,350)}catch(e){}setTimeout(()=>location.replace(CFG.EJECT),3600)}
+let ok=CFG.DEV;try{ok=ok||(sessionStorage.getItem('aqx_in')==='1'&&!!L.getItem('aqx_h'))}catch(e){}
+const walletEntryAt=Number(sessionStorage.getItem('aqx_wallet_deposit_entry')||0);
+const walletEntryValid=Number.isFinite(walletEntryAt)&&walletEntryAt>0&&Date.now()-walletEntryAt>=0&&Date.now()-walletEntryAt<=120000;
+sessionStorage.removeItem('aqx_wallet_deposit_entry');
+const hasActiveIdentityCredential=/^[A-Za-z0-9_-]{40,64}$/.test(sessionStorage.getItem('aqx_session_token')||'');
+if(window.top!==window.self||!ok||!hasActiveIdentityCredential||!walletEntryValid){
+ document.documentElement.classList.remove('pre');
+ document.body.innerHTML='<main style="max-width:520px;margin:12vh auto;padding:28px;background:#fff;border-radius:24px;font-family:Arial,sans-serif;text-align:center;color:#16204A"><h2>يلزم الدخول من واجهة محفظة AQX</h2><p style="line-height:2">لم يتم إثبات جلسة هوية نشطة أو أن صفحة الإيداع لم تُفتح من داخل المحفظة. ارجع إلى المحفظة وسجّل الدخول ثم افتح الإيداع من القائمة.</p><a href="wallet.html" style="display:inline-block;padding:13px 22px;background:#5B4BFF;color:#fff;border-radius:14px;text-decoration:none">العودة إلى المحفظة</a></main>';
+ return;
+}
 if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
 if(!ok){/* افتح صفحة الإيداع عند الدخول المباشر؛ تظل عمليات المحفظة محكومة بتحقق الخادم والجلسة */}
 document.documentElement.classList.remove('pre');
@@ -158,8 +165,9 @@ async function loadBal(){const b=await ENGINE.snapshot();if(b){S={a:b.balance,r:
 $('#balcard').onclick=e=>{if(e.target.id==='rfb'){bl=1;rb();loadBal();beep(800,.06)}};
 
 const accessCheck=await gw('deposit_access_check');
-if(!accessCheck.ok||accessCheck.d?.data?.authenticated!==true){
- alarm(450,'https://id.alqurmanix.com/login.html');
+if(!accessCheck.ok||accessCheck.d?.data?.authenticated!==true||accessCheck.d?.data?.session_active!==true){
+ document.documentElement.classList.remove('pre');
+ document.body.innerHTML='<main style="max-width:520px;margin:12vh auto;padding:28px;background:#fff;border-radius:24px;font-family:Arial,sans-serif;text-align:center;color:#16204A"><h2>جلسة المحفظة غير نشطة</h2><p style="line-height:2">محرك AQX لم يؤكد صلاحية جلسة الدخول. لم يتم تنفيذ أي إيداع. ارجع إلى المحفظة وسجّل الدخول مجددًا.</p><a href="wallet.html" style="display:inline-block;padding:13px 22px;background:#5B4BFF;color:#fff;border-radius:14px;text-decoration:none">العودة إلى المحفظة</a></main>';
  return;
 }
 rb();ENGINE.rate().then(r=>{FX=r;rb()});loadBal();
@@ -242,7 +250,6 @@ function idleWarn(){const v=sheet(`<div class="res"><div class="nof" style="back
 /* ===== سهم الصعود (صوت سحّاب) ===== */
 const up=$('#up');addEventListener('scroll',()=>up.classList.toggle('on',scrollY>300),{passive:true});
 up.onclick=()=>{up.classList.add('fl');for(let i=0;i<26;i++)setTimeout(()=>beep(260+i*34+(i%2)*60,.025,'square',.05),i*16);scrollTo({top:0,behavior:'smooth'});setTimeout(()=>up.classList.remove('fl'),700)};
-})();
 })();
 </script>
 </body>
