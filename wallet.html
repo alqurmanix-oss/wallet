@@ -280,16 +280,12 @@ $('#tools').innerHTML=TL.map(([i,n,d,u,h],k)=>`<div class="tl" data-tl="${k}">${
 $('#tools').onclick=e=>{const t=e.target.closest('[data-tl]');if(!t)return;const x=TL[+t.dataset.tl];if(x[3])upgrade(x[1]);else if(x[4])location.href=x[4];else modal(`<div class="crown">${x[0]}</div><h2>${x[1]}</h2><p class="s" style="margin:12px 0">${typeof x[2]==='function'?x[2]():x[2]}</p><button class="btn" data-x>حسنًا</button>`)};
 $('#fl').innerHTML=[['السياسات والأحكام','terms.html'],['الخصوصية','privacy.html'],['المطورون','developers.html'],['الأمان','security.html'],['المساعدة','help.html'],['العودة إلى بوابة AQX','#']].map(([n,h])=>`<a href="${h}">${n}</a>`).join('');
 function tick(){const n=new Date(),a=$('#cd'),b=$('#ct');if(a)a.textContent=new Intl.DateTimeFormat('ar-EG',{timeZone:TZ,dateStyle:'full'}).format(n);if(b)b.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,timeStyle:'medium'}).format(n)+' · '+TZ}
-/* ===== رصيد المحفظة الفعلي من بوابة AQX ===== */
-window.addEventListener('message',e=>{
- if(e.origin!==location.origin||!e.source||e.source===window)return;
- const request=e.data;
- if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>128)return;
- const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
- const identitySession=sessionStorage.getItem('aqx_session_token')||'';
- if(!/^[A-Za-z0-9_-]{40,64}$/.test(identitySession)&&accessToken.split('.').length!==3)return;
- e.source.postMessage({type:'AQX_DEPOSIT_SESSION_RESPONSE',nonce:request.nonce,access_token:accessToken,aqx_session_token:identitySession},e.origin);
+/* إثبات فتح الإيداع من واجهة المحفظة في نفس التبويب؛ لا يتم نقل أي رموز جلسة. */
+document.addEventListener('click',event=>{
+ const link=event.target&&event.target.closest?event.target.closest('a[href="deposit.html"]'):null;
+ if(link)sessionStorage.setItem('aqx_wallet_deposit_entry',String(Date.now()));
 });
+/* ===== رصيد المحفظة الفعلي من بوابة AQX ===== */
 window.addEventListener('message',e=>{
  if(e.origin!=='https://id.alqurmanix.com'||e.source!==window.opener)return;
  const d=e.data;
@@ -300,17 +296,6 @@ window.addEventListener('message',e=>{
  window.opener.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:d.nonce},'https://id.alqurmanix.com');
  loadActualBalance();
 });
-try{
- const depositChannel=new BroadcastChannel('aqx-wallet-deposit-session-v1');
- depositChannel.addEventListener('message',event=>{
-  const request=event.data;
-  if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>128)return;
-  const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
-  const identitySession=sessionStorage.getItem('aqx_session_token')||'';
-  if(!/^[A-Za-z0-9_-]{40,64}$/.test(identitySession)&&accessToken.split('.').length!==3)return;
-  depositChannel.postMessage({type:'AQX_DEPOSIT_SESSION_RESPONSE',nonce:request.nonce,access_token:accessToken,aqx_session_token:identitySession});
- });
-}catch(e){}
 
 async function loadActualBalance(){
  const jwt=sessionStorage.getItem('aqx_identity_access_token')||'';
