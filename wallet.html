@@ -280,6 +280,24 @@ $('#tools').innerHTML=TL.map(([i,n,d,u,h],k)=>`<div class="tl" data-tl="${k}">${
 $('#tools').onclick=e=>{const t=e.target.closest('[data-tl]');if(!t)return;const x=TL[+t.dataset.tl];if(x[3])upgrade(x[1]);else if(x[4])location.href=x[4];else modal(`<div class="crown">${x[0]}</div><h2>${x[1]}</h2><p class="s" style="margin:12px 0">${typeof x[2]==='function'?x[2]():x[2]}</p><button class="btn" data-x>حسنًا</button>`)};
 $('#fl').innerHTML=[['السياسات والأحكام','terms.html'],['الخصوصية','privacy.html'],['المطورون','developers.html'],['الأمان','security.html'],['المساعدة','help.html'],['العودة إلى بوابة AQX','#']].map(([n,h])=>`<a href="${h}">${n}</a>`).join('');
 function tick(){const n=new Date(),a=$('#cd'),b=$('#ct');if(a)a.textContent=new Intl.DateTimeFormat('ar-EG',{timeZone:TZ,dateStyle:'full'}).format(n);if(b)b.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,timeStyle:'medium'}).format(n)+' · '+TZ}
+/* تمرير جلسة الهوية لصفحة الإيداع المفتوحة في تبويب آخر عبر قناة نفس الأصل فقط. */
+try{
+ const depositSessionChannel=new BroadcastChannel('aqx-wallet-deposit-session-v1');
+ depositSessionChannel.onmessage=event=>{
+  const request=event.data;
+  if(!request||request.type!=='AQX_DEPOSIT_SESSION_REQUEST'||typeof request.nonce!=='string'||request.nonce.length>100)return;
+  const accessToken=sessionStorage.getItem('aqx_identity_access_token')||'';
+  const serviceSession=sessionStorage.getItem('aqx_session_token')||'';
+  if(accessToken.split('.').length!==3||!/^[A-Za-z0-9_-]{40,64}$/.test(serviceSession))return;
+  depositSessionChannel.postMessage({
+   type:'AQX_DEPOSIT_SESSION_RESPONSE',
+   nonce:request.nonce,
+   access_token:accessToken,
+   aqx_session_token:serviceSession,
+   wallet_session_token:sessionStorage.getItem('aqx_wallet_session_token')||''
+  });
+ };
+}catch(_){}
 /* إثبات فتح الإيداع من واجهة المحفظة في نفس التبويب؛ لا يتم نقل أي رموز جلسة. */
 document.addEventListener('click',event=>{
  const link=event.target&&event.target.closest?event.target.closest('a[href="deposit.html"]'):null;
