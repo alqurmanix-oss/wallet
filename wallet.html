@@ -281,13 +281,18 @@ function identityCredentials(){
  return {
   jwt:sessionStorage.getItem('aqx_identity_access_token')||'',
   identitySession:sessionStorage.getItem('aqx_session_token')||'',
+  serviceSession:sessionStorage.getItem('aqx_service_session_token')||'',
   walletSession:sessionStorage.getItem('aqx_wallet_session_token')||''
  };
 }
 async function gatewayRequest(action,extra={}){
  const c=identityCredentials();
- if(c.jwt.split('.').length!==3||!/^[A-Za-z0-9_-]{40,64}$/.test(c.identitySession))return {ok:false,result:{error:'AQX_CENTRAL_SESSION_REQUIRED'}};
- const headers={'Content-Type':'application/json','apikey':'sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM','Authorization':'Bearer '+c.jwt,'x-aqx-session':c.identitySession};
+ const hasJwt=c.jwt.split('.').length===3&&/^[A-Za-z0-9_-]{40,64}$/.test(c.identitySession);
+ const hasService=/^[A-Za-z0-9_-]{40,64}$/.test(c.serviceSession);
+ if(!hasJwt&&!hasService)return {ok:false,result:{error:'AQX_CENTRAL_SESSION_REQUIRED'}};
+ const headers={'Content-Type':'application/json','apikey':'sb_publishable_8oPh-5oMzpRl3EL-m-hqrHQ_BhBvN2mM'};
+ if(hasJwt){headers['Authorization']='Bearer '+c.jwt;headers['x-aqx-session']=c.identitySession;}
+ if(hasService)headers['x-aqx-service-session']=c.serviceSession;
  if(c.walletSession)headers['x-aqx-wallet-session']=c.walletSession;
  try{
   const response=await fetch(WALLET_GATEWAY,{method:'POST',headers,body:JSON.stringify({action,...extra}),cache:'no-store',credentials:'omit'});
@@ -314,6 +319,18 @@ async function loadActualBalance(){
  try{const channel=new BroadcastChannel('aqx-wallet-balance');channel.postMessage({type:'snapshot-updated'});channel.close()}catch(_){}
  return true;
 }
+async function openWalletFromServiceSession(token){
+ if(!/^[A-Za-z0-9_-]{40,64}$/.test(token)){redirectToIdentity('تصريح جلسة الحساب الموحد غير صالح');return;}
+ sessionStorage.setItem('aqx_service_session_token',token);
+ const opened=await gatewayRequest('open_wallet_session');
+ const walletToken=opened.result?.data?.session_token;
+ if(!opened.ok||typeof walletToken!=='string'||!/^[A-Za-z0-9_-]{40,64}$/.test(walletToken)){redirectToIdentity('تعذر اعتماد جلسة المحفظة');return;}
+ sessionStorage.setItem('aqx_wallet_session_token',walletToken);
+ sessionStorage.setItem('aqx_wallet_session_id',String(opened.result.data.session_id||''));
+ enter(true);
+ const valid=await loadActualBalance();
+ if(!valid){await eject('تعذر التحقق من جلسة المحفظة أو بيانات الحساب.');return;}
+}
 async function openWalletFromIdentity(d){
  sessionStorage.setItem('aqx_identity_access_token',d.access_token);
  sessionStorage.setItem('aqx_session_token',d.aqx_session_token);
@@ -337,7 +354,7 @@ window.addEventListener('message',e=>{
 async function resumeWalletAfterReload(){
  const nav=performance.getEntriesByType('navigation')[0];
  const c=identityCredentials();
- if(!nav||nav.type!=='reload'||c.jwt.split('.').length!==3||!/^[A-Za-z0-9_-]{40,64}$/.test(c.identitySession)||!/^[A-Za-z0-9_-]{40,64}$/.test(c.walletSession)){
+ if(!nav||nav.type!=='reload'||(!(/^[A-Za-z0-9_-]{40,64}$/.test(c.serviceSession))&&!(c.jwt.split('.').length===3&&/^[A-Za-z0-9_-]{40,64}$/.test(c.identitySession)))||!/^[A-Za-z0-9_-]{40,64}$/.test(c.walletSession)){
   redirectToIdentity('الدخول المباشر غير مسموح؛ افتح المحفظة من لوحة الحساب الموحد');
   return;
  }
@@ -438,7 +455,12 @@ function fullAd(){const d=6,f=document.createElement('div');f.className='mv';f.s
 /* ===== نقطة الدخول: تسليم مركزي أو استئناف تحديث واحد ===== */
 show('gate');
 const initialNav=performance.getEntriesByType('navigation')[0];
-if(initialNav&&initialNav.type==='reload'){
+const launchParams=new URLSearchParams(location.hash.slice(1));
+const launchServiceSession=launchParams.get('aqx_service_session')||'';
+if(launchServiceSession&&/^[A-Za-z0-9_-]{40,64}$/.test(launchServiceSession)){
+ history.replaceState(null,'',location.pathname+location.search);
+ openWalletFromServiceSession(launchServiceSession);
+}else if(initialNav&&initialNav.type==='reload'){
  resumeWalletAfterReload();
 }else if(!window.opener){
  redirectToIdentity('لا يمكن فتح رابط المحفظة مباشرة');
