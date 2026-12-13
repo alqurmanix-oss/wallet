@@ -182,17 +182,21 @@ const WALLET_GATEWAY='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let AC;
 const beep=(f=660,t=.12,ty='sine',v=.15)=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t);o.stop(AC.currentTime+t)}catch(e){}};
-function redirectToIdentity(reason='يلزم تسجيل الدخول بالحساب الموحد'){
+async function redirectToIdentity(reason='يلزم تسجيل الدخول بالحساب الموحد',revoke=true){
  try{if(window.opener)window.opener.postMessage({type:'AQX_WALLET_AUTH_REQUIRED',reason},'https://id.alqurmanix.com')}catch(_){}
- ['aqx_in','aqx_wallet_session_token','aqx_wallet_session_id','aqx_identity_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k));
  if(!navigator.onLine){
-  document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6ff;color:#16204a;font-family:Tahoma;text-align:center"><section><h2>تم قفل المحفظة</h2><p>انقطع الاتصال. لن تُفتح المحفظة مجددًا. عند عودة الإنترنت سيتم تحويلك تلقائيًا إلى الحساب الموحد.</p></section></main>';
-  addEventListener('online',()=>location.replace(IDENTITY_HOME),{once:true});
+  document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6ff;color:#16204a;font-family:Tahoma;text-align:center"><section><h2>تم قفل المحفظة</h2><p>انقطع الاتصال. لن تُفتح المحفظة مجددًا. عند عودة الإنترنت سيتم إبطال الجلسة ثم تحويلك تلقائيًا إلى الحساب الموحد.</p></section></main>';
+  addEventListener('online',async()=>{
+   if(revoke)try{await gatewayRequest('revoke_session')}catch(_){}
+   ['aqx_in','aqx_wallet_session_token','aqx_wallet_session_id','aqx_identity_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k));
+   location.replace(IDENTITY_HOME);
+  },{once:true});
   return;
  }
+ if(revoke)try{await gatewayRequest('revoke_session')}catch(_){}
+ ['aqx_in','aqx_wallet_session_token','aqx_wallet_session_id','aqx_identity_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k));
  location.replace(IDENTITY_HOME);
 }
-if(window.top!==window.self){redirectToIdentity('لا يسمح بفتح المحفظة داخل إطار');return;}
 /* الحماية الفعلية وصلاحية الدخول يقررهما محرك الخادم؛ لا توجد بوابة تطوير أو تجاوز محلي. */
 /* ===== التخزين غير الحساس ===== */
 const L=localStorage;
@@ -362,13 +366,9 @@ function enter(resume){
  clearTimeout(lockI);lockI=setTimeout(()=>eject('انتهت الجلسة بعد 15 دقيقة من الخمول.'),15*60*1000);
 }
 async function eject(msg){
- const c=identityCredentials();
- if(c.jwt.split('.').length===3&&c.identitySession&&c.walletSession)await gatewayRequest('revoke_session');
  adT.forEach(t=>{clearTimeout(t);clearInterval(t)});clearInterval(balanceRefreshTimer);clearTimeout(lockI);
- sessionStorage.removeItem('aqx_in');
- ['aqx_wallet_session_token','aqx_wallet_session_id','aqx_identity_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k));
- $$('.mv,.toast').forEach(m=>m.remove());
- redirectToIdentity(msg||'تم إنهاء جلسة المحفظة');
+ $('.mv,.toast').forEach(m=>m.remove());
+ await redirectToIdentity(msg||'تم إنهاء جلسة المحفظة',true);
 }
 $('#mn').onclick=()=>tg(!$('#sd').classList.contains('on'));$('#ov').onclick=()=>tg(false);
 function tg(o){$('#sd').classList.toggle('on',o);$('#ov').classList.toggle('on',o);if(o)beep(700,.06)}
@@ -387,7 +387,7 @@ if(cn)cn.addEventListener('change',()=>{
  if(next!==net0){net0=next;terminateForNetwork('تم رصد تغيّر الشبكة');}
 });
 addEventListener('offline',()=>terminateForNetwork('انقطع اتصال الإنترنت'));
-addEventListener('online',()=>{if(networkEnding)location.replace(IDENTITY_HOME)});
+/* إعادة التوجيه وإبطال الجلسة عند عودة الاتصال تتم عبر redirectToIdentity. */
 /* ===== تبويب واحد فقط ===== */
 const TID=Math.random().toString(36).slice(2);
 (function(){const k='aqx_tab',rd=()=>{try{return JSON.parse(L[k]||'null')}catch(e){return null}},o=rd();
