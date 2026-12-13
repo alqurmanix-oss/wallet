@@ -293,7 +293,7 @@ try{
    type:'AQX_DEPOSIT_SESSION_RESPONSE',
    nonce:request.nonce,
    access_token:accessToken,
-   aqx_session_token:/^[A-Za-z0-9_-]{40,64}$/.test(serviceSession)?serviceSession:'',
+   aqx_session_token:/^[A-Za-z0-9_-]{20,512}$/.test(serviceSession)?serviceSession:'',
    wallet_session_token:sessionStorage.getItem('aqx_wallet_session_token')||''
   });
  };
@@ -301,7 +301,11 @@ try{
 /* إثبات فتح الإيداع من واجهة المحفظة في نفس التبويب؛ لا يتم نقل أي رموز جلسة. */
 document.addEventListener('click',event=>{
  const link=event.target&&event.target.closest?event.target.closest('a[href="deposit.html"]'):null;
- if(link)sessionStorage.setItem('aqx_wallet_deposit_entry',String(Date.now()));
+ if(!link)return;
+ event.preventDefault();
+ sessionStorage.setItem('aqx_wallet_deposit_entry',String(Date.now()));
+ const opened=window.open(link.href,'_blank');
+ if(!opened)sessionStorage.removeItem('aqx_wallet_deposit_entry');
 });
 /* ===== رصيد المحفظة الفعلي من بوابة AQX ===== */
 window.addEventListener('message',e=>{
