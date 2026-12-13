@@ -196,6 +196,7 @@ if(window.top!==window.self){redirectToIdentity('لا يسمح بفتح المح
 /* ===== التخزين غير الحساس ===== */
 const L=localStorage;
 const name=new URLSearchParams(location.search).get('u')||L.aqx_name||'عميلنا الكريم';
+const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const show=id=>{['gate','create','login','app'].forEach(x=>{const el=$('#'+x);if(el)el.classList.toggle('hide',x!==id)});scrollTo(0,0)};
 /* لم تعد هناك شاشة دخول محلية أو كلمة مرور مخزنة في المتصفح. */
 /* ===== بوابة الحساب الموحد ===== */
@@ -235,7 +236,7 @@ const li=([i,n,h,u])=>`<a class="ni" href="${h}" ${u?`data-up="${n}"`:''}><i>${i
 $('#nav').innerHTML=TOP.map(([i,n,h,a])=>`<a class="ni ${a?'act':''}" href="${h}"><i>${i}</i>${n}</a>`).join('')+'<div style="height:8px"></div>'+GR.map(([i,n,a])=>`<div class="gp"><button class="ni gh"><span><i>${i}</i>${n}</span><b>▼</b></button><div class="gb">${a.map(li).join('')}</div></div>`).join('');
 $$('.gh').forEach(b=>b.onclick=()=>{b.parentNode.classList.toggle('on');beep(600,.04)});
 const UM=[['الحساب',[['👤','ملفي الشخصي','profile.html'],['🪪','توثيق الهوية','kyc.html'],['🏦','الحسابات البنكية','banks.html'],['💳','بطاقاتي','cards.html',1],['👥','المستفيدون','beneficiaries.html']]],['الأمان',[['🛡️','مركز الأمان','security.html'],['🔐','المصادقة الثنائية','2fa.html'],['💻','الأجهزة والجلسات','devices.html'],['🕵️','سجل النشاط','activity.html']]],['التفضيلات',[['🔔','الإشعارات','notifications.html'],['🌐','اللغة والعملة','language.html'],['🎨','المظهر','theme.html',1],['🎁','ادعُ أصدقاءك','referral.html'],['⚙️','الإعدادات','settings.html'],['❓','المساعدة','help.html']]]];
-function ud(){$('#udd').innerHTML=`<div class="uc"><b>${name}</b>${L.aqx_wid}<br>${L.aqx_wno}<div><span id="cd"></span><br><span id="ct"></span></div></div>`+UM.map(([t,a])=>`<h5>${t}</h5>`+a.map(li).join('')).join('')+'<h5>الجلسة</h5><a class="ni" href="#" id="lk"><i>🔒</i>قفل المحفظة</a><a class="ni" href="#" id="lo"><i>🚪</i>تسجيل الخروج</a>';
+function ud(){$('#udd').innerHTML=`<div class="uc"><b>${escapeHtml(name)}</b>${escapeHtml(L.aqx_wid||'')}<br>${escapeHtml(L.aqx_wno||'')}<div><span id="cd"></span><br><span id="ct"></span></div></div>`+UM.map(([t,a])=>`<h5>${t}</h5>`+a.map(li).join('')).join('')+'<h5>الجلسة</h5><a class="ni" href="#" id="lk"><i>🔒</i>قفل المحفظة</a><a class="ni" href="#" id="lo"><i>🚪</i>تسجيل الخروج</a>';
  $('#lk').onclick=e=>{e.preventDefault();eject('تم قفل المحفظة. أدخل كلمة السر للمتابعة.')};$('#lo').onclick=e=>{e.preventDefault();eject('تم تسجيل خروجك بأمان.')};tick()}
 document.addEventListener('click',e=>{const u=e.target.closest('[data-up]');if(u){e.preventDefault();upgrade(u.dataset.up);tg(false);$('#udd').classList.remove('on')}const u2=e.target.closest('[data-upg]');if(u2)upgrade(u2.dataset.upg);if(e.target.closest('.ni[href]:not([data-up])'))tg(false);if(!e.target.closest('#udd,#um,#av'))$('#udd').classList.remove('on')});
 /* ===== عرض ===== */
