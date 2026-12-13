@@ -184,25 +184,23 @@ let AC;
 const beep=(f=660,t=.12,ty='sine',v=.15)=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t);o.stop(AC.currentTime+t)}catch(e){}};
 function redirectToIdentity(reason='يلزم تسجيل الدخول بالحساب الموحد'){
  try{if(window.opener)window.opener.postMessage({type:'AQX_WALLET_AUTH_REQUIRED',reason},'https://id.alqurmanix.com')}catch(_){}
+ if(!navigator.onLine){
+  document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6ff;color:#16204a;font-family:Tahoma;text-align:center"><section><h2>تم قفل المحفظة</h2><p>انقطع الاتصال. لن تُفتح المحفظة مجددًا. عند عودة الإنترنت سيتم تحويلك تلقائيًا إلى الحساب الموحد.</p></section></main>';
+  addEventListener('online',()=>location.replace(IDENTITY_HOME),{once:true});
+  return;
+ }
  location.replace(IDENTITY_HOME);
 }
 if(window.top!==window.self){redirectToIdentity('لا يسمح بفتح المحفظة داخل إطار');return;}
 /* الحماية الفعلية وصلاحية الدخول يقررهما محرك الخادم؛ لا توجد بوابة تطوير أو تجاوز محلي. */
-/* ===== تخزين وتشفير ===== */
-const L=localStorage,hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
-async function hash(p,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:210000,hash:'SHA-256'},k,256))}
-const rnd=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return a};
+/* ===== التخزين غير الحساس ===== */
+const L=localStorage;
 const name=new URLSearchParams(location.search).get('u')||L.aqx_name||'عميلنا الكريم';
-const show=id=>{['gate','create','login','app'].forEach(x=>$('#'+x).classList.toggle('hide',x!==id));scrollTo(0,0)};
-/* ===== تحقق البوتات ===== */
-const t0=Date.now();
-$$('[data-bot]').forEach(b=>{const a=2+rnd(1)[0]%8,c=2+rnd(1)[0]%8;b.dataset.ans=a+c;b.innerHTML=`🤖 هل أنت إنسان؟ ${a} + ${c} = <input inputmode="numeric" maxlength="2">`;
- b.querySelector('input').oninput=e=>{b.classList.toggle('ok',+e.target.value===+b.dataset.ans);chk()}});
-const bot=el=>el.closest('.card').querySelector('[data-bot]').classList.contains('ok')&&!el.closest('.card').querySelector('.hp').value&&Date.now()-t0>2500;
-/* ===== عين الإظهار ===== */
-$$('[data-eye]').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.eye);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁️':'🙈';beep(500,.05)});
+const show=id=>{['gate','create','login','app'].forEach(x=>{const el=$('#'+x);if(el)el.classList.toggle('hide',x!==id)});scrollTo(0,0)};
+/* لم تعد هناك شاشة دخول محلية أو كلمة مرور مخزنة في المتصفح. */
 /* ===== بوابة الحساب الموحد ===== */
 show('gate');
+$('#create')?.remove();$('#login')?.remove();
 $('#gT').textContent='التحقق من حساب AQX الموحد';
 $('#gP').textContent='لا تُفتح المحفظة إلا بعد اعتماد جلسة الحساب الموحد من محرك AQX.';
 $('#gL').textContent='جارٍ التحقق من صلاحية الدخول المركزي...';
