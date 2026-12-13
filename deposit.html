@@ -176,10 +176,10 @@ const IDENTITY_PUBLISHABLE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJ
 const identityAuth=(includeServiceSession=true)=>{const token=sessionStorage.getItem('aqx_identity_access_token')||sessionStorage.getItem('aqx_wallet_identity_jwt')||sessionStorage.getItem('aqx_access_token')||'';const session=sessionStorage.getItem('aqx_session_token')||'';const headers={apikey:WALLET_PUBLISHABLE_KEY};if(token.split('.').length===3)headers.Authorization='Bearer '+token;if(includeServiceSession&&/^[A-Za-z0-9_-]{20,512}$/.test(session))headers['x-aqx-service-session']=session;return headers};
 const DBG=[],mask=t=>String(t).replace(/("(?:session_token|access_token|token|authorization)"\s*:\s*")[^"]+/gi,'$1***').slice(0,700);
 const J=async(u,o={},ms=20000,tag='')=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),t0=Date.now(),rec={tag:tag||u.split('/').pop(),t:new Date().toLocaleTimeString('en-GB')};try{const r=await fetch(u,{...o,signal:c.signal,headers:{'Content-Type':'application/json',...CFG.HEAD,...(o.headers||{})}});const tx=await r.text();let d={};try{d=JSON.parse(tx)}catch(e){}rec.st=r.status;rec.ms=Date.now()-t0;rec.body=mask(tx);DBG.push(rec);if(DBG.length>40)DBG.shift();return{ok:r.ok&&d.ok!==false,d,st:r.status,code:d.error||d.code||d.error_code||d.message}}catch(e){rec.st=0;rec.ms=Date.now()-t0;rec.body=e&&e.name==='AbortError'?'TIMEOUT':'NETWORK/CORS: '+(e&&e.message);DBG.push(rec);return{ok:false,d:{},err:1,timeout:!!(e&&e.name==='AbortError'),code:rec.body}}finally{clearTimeout(t)}};
-const requestDepositIdentityToken=(interactive=false)=>new Promise(resolve=>{
+const requestDepositIdentityToken=(interactive=false,force=false)=>new Promise(resolve=>{
  const local=readIdentity(),localSession=sessionStorage.getItem('aqx_session_token')||'',localWallet=sessionStorage.getItem('aqx_wallet_session_token')||'';
  const sessionOK=/^[A-Za-z0-9_-]{20,512}$/.test(localSession);
- if(validJwt(local))return resolve({access_token:local,aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet});
+ if(validJwt(local)&&!force)return resolve({access_token:local,aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet});
  if(interactive){
   let popup=null,done=false,timer=null,watch=null;
   const finish=value=>{if(done)return;done=true;clearTimeout(timer);clearInterval(watch);removeEventListener('message',onMessage);try{if(popup&&!popup.closed)popup.close()}catch(_){}resolve(value||{access_token:'',aqx_session_token:'',wallet_session_token:localWallet})};
@@ -215,10 +215,7 @@ const gw=async(action,p={},ms)=>{
   headers={apikey:WALLET_PUBLISHABLE_KEY,Authorization:'Bearer '+identity.access_token};
   let result=await J(CFG.GW,{method:'POST',headers,body:JSON.stringify({action,...p})},ms,action);
   if(!result.ok&&result.st===401&&/INVALID_OR_EXPIRED_AQX_IDENTITY_SESSION|AQX_IDENTITY_LOGIN_REQUIRED/.test(String(result.code||''))){
-   identity=await requestDepositIdentityToken(false);
-   if(!validJwt(identity.access_token)||identity.access_token===readIdentity()){
-    identity=await requestDepositIdentityToken(true);
-   }
+   identity=await requestDepositIdentityToken(true,true);
    if(validJwt(identity.access_token)){
     result=await J(CFG.GW,{method:'POST',headers:{apikey:WALLET_PUBLISHABLE_KEY,Authorization:'Bearer '+identity.access_token},body:JSON.stringify({action,...p})},ms,action+'-reauth');
    }
