@@ -116,7 +116,7 @@ const IDENTITY_LOGIN='https://id.alqurmanix.com/login.html';
 const readIdentity=()=>sessionStorage.getItem('aqx_identity_access_token')||sessionStorage.getItem('aqx_wallet_identity_jwt')||sessionStorage.getItem('aqx_access_token')||'';
 const validJwt=token=>{try{if(typeof token!=='string'||token.split('.').length!==3)return false;const p=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return !!p.exp&&p.exp*1000>Date.now()+30000}catch(_){return false}};
 const entryStamp=Number(sessionStorage.getItem('aqx_wallet_deposit_entry')||0);
-const enteredFromWallet=entryStamp>0&&Date.now()-entryStamp<30000;
+const enteredFromWallet=(entryStamp>0&&Date.now()-entryStamp<30000)||sessionStorage.getItem('aqx_in')==='1';
 sessionStorage.removeItem('aqx_wallet_deposit_entry');
 let handoff={access_token:readIdentity(),aqx_session_token:sessionStorage.getItem('aqx_session_token')||''};
 if(enteredFromWallet&&typeof BroadcastChannel==='function'&&(!validJwt(handoff.access_token)&&!/^[A-Za-z0-9_-]{40,64}$/.test(handoff.aqx_session_token))){
