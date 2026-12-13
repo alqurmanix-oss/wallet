@@ -157,9 +157,9 @@ async function loadBal(){const b=await ENGINE.snapshot();if(b){S={a:b.balance,r:
 $('#balcard').onclick=e=>{if(e.target.id==='rfb'){bl=1;rb();loadBal();beep(800,.06)}};
 
 const accessCheck=await gw('deposit_access_check');
-if(!accessCheck.ok||accessCheck.d?.data?.authenticated!==true||accessCheck.d?.data?.session_active!==true){
+if(!accessCheck.ok||accessCheck.d?.data?.authenticated!==true){
  document.documentElement.classList.remove('pre');
- document.body.innerHTML='<main style="max-width:520px;margin:12vh auto;padding:28px;background:#fff;border-radius:24px;font-family:Arial,sans-serif;text-align:center;color:#16204A"><h2>جلسة المحفظة غير نشطة</h2><p style="line-height:2">محرك AQX لم يؤكد صلاحية جلسة الدخول. لم يتم تنفيذ أي إيداع. ارجع إلى المحفظة وسجّل الدخول مجددًا.</p><a href="wallet.html" style="display:inline-block;padding:13px 22px;background:#5B4BFF;color:#fff;border-radius:14px;text-decoration:none">العودة إلى المحفظة</a></main>';
+ document.body.innerHTML='<main style="max-width:520px;margin:12vh auto;padding:28px;background:#fff;border-radius:24px;font-family:Arial,sans-serif;text-align:center;color:#16204A"><h2>تعذر التحقق من تسجيل الدخول</h2><p style="line-height:2">يلزم وجود تسجيل دخول صحيح بالحساب الموحد لمتابعة الإيداع.</p><a href="wallet.html" style="display:inline-block;padding:13px 22px;background:#5B4BFF;color:#fff;border-radius:14px;text-decoration:none">العودة إلى المحفظة</a></main>';
  return;
 }
 rb();ENGINE.rate().then(r=>{FX=r;rb()});loadBal();
