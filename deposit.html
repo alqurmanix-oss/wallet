@@ -176,36 +176,49 @@ const IDENTITY_PUBLISHABLE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJ
 const identityAuth=(includeServiceSession=true)=>{const token=sessionStorage.getItem('aqx_identity_access_token')||sessionStorage.getItem('aqx_wallet_identity_jwt')||sessionStorage.getItem('aqx_access_token')||'';const session=sessionStorage.getItem('aqx_session_token')||'';const headers={apikey:WALLET_PUBLISHABLE_KEY};if(token.split('.').length===3)headers.Authorization='Bearer '+token;if(includeServiceSession&&/^[A-Za-z0-9_-]{20,512}$/.test(session))headers['x-aqx-service-session']=session;return headers};
 const DBG=[],mask=t=>String(t).replace(/("(?:session_token|access_token|token|authorization)"\s*:\s*")[^"]+/gi,'$1***').slice(0,700);
 const J=async(u,o={},ms=20000,tag='')=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms),t0=Date.now(),rec={tag:tag||u.split('/').pop(),t:new Date().toLocaleTimeString('en-GB')};try{const r=await fetch(u,{...o,signal:c.signal,headers:{'Content-Type':'application/json',...CFG.HEAD,...(o.headers||{})}});const tx=await r.text();let d={};try{d=JSON.parse(tx)}catch(e){}rec.st=r.status;rec.ms=Date.now()-t0;rec.body=mask(tx);DBG.push(rec);if(DBG.length>40)DBG.shift();return{ok:r.ok&&d.ok!==false,d,st:r.status,code:d.error||d.code||d.error_code||d.message}}catch(e){rec.st=0;rec.ms=Date.now()-t0;rec.body=e&&e.name==='AbortError'?'TIMEOUT':'NETWORK/CORS: '+(e&&e.message);DBG.push(rec);return{ok:false,d:{},err:1,timeout:!!(e&&e.name==='AbortError'),code:rec.body}}finally{clearTimeout(t)}};
-const requestDepositIdentityToken=(interactive=false,force=false)=>new Promise(resolve=>{
+const refreshStoredIdentityToken=async()=>{
+ const candidates=[];
+ try{
+  for(let i=0;i<localStorage.length&&i<250;i++){
+   const key=localStorage.key(i)||'';
+   if(!/auth-token|supabase/i.test(key))continue;
+   try{
+    const value=JSON.parse(localStorage.getItem(key)||'null');
+    if(value&&typeof value==='object'){
+     const session=value.currentSession||value.session||value;
+     if(typeof session.refresh_token==='string'&&session.refresh_token.length>20)candidates.push(session.refresh_token);
+    }
+   }catch(_){}
+  }
+ }catch(_){}
+ const seen=new Set();
+ for(const refreshToken of candidates){
+  if(seen.has(refreshToken))continue;seen.add(refreshToken);
+  try{
+   const response=await fetch('https://fkiokwwztbyztleeuwks.supabase.co/auth/v1/token?grant_type=refresh_token',{
+    method:'POST',headers:{'Content-Type':'application/json','apikey':IDENTITY_PUBLISHABLE_KEY},
+    body:JSON.stringify({refresh_token:refreshToken}),cache:'no-store',credentials:'omit'
+   });
+   const data=await response.json().catch(()=>({}));
+   if(response.ok&&validJwt(data.access_token)){
+    try{sessionStorage.setItem('aqx_identity_access_token',data.access_token);if(typeof data.refresh_token==='string'){for(let i=0;i<localStorage.length&&i<250;i++){const key=localStorage.key(i)||'';if(!/auth-token|supabase/i.test(key))continue;try{const value=JSON.parse(localStorage.getItem(key)||'null');if(value&&typeof value==='object'&&(value.refresh_token||value.currentSession||value.session)){const target=value.currentSession||value.session||value;target.access_token=data.access_token;target.refresh_token=data.refresh_token;localStorage.setItem(key,JSON.stringify(value));break}}catch(_){}}}}catch(_){}
+    return data.access_token;
+   }
+  }catch(_){}
+ }
+ return '';
+};
+const requestDepositIdentityToken=async(interactive=false,force=false)=>{
  const local=readIdentity(),localSession=sessionStorage.getItem('aqx_session_token')||'',localWallet=sessionStorage.getItem('aqx_wallet_session_token')||'';
  const sessionOK=/^[A-Za-z0-9_-]{20,512}$/.test(localSession);
- if(validJwt(local)&&!force)return resolve({access_token:local,aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet});
+ if(validJwt(local)&&!force)return{access_token:local,aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet};
+ const refreshed=await refreshStoredIdentityToken();
+ if(validJwt(refreshed))return{access_token:refreshed,aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet};
  if(interactive){
-  let popup=null,done=false,timer=null,watch=null;
-  const finish=value=>{if(done)return;done=true;clearTimeout(timer);clearInterval(watch);removeEventListener('message',onMessage);try{if(popup&&!popup.closed)popup.close()}catch(_){}resolve(value||{access_token:'',aqx_session_token:'',wallet_session_token:localWallet})};
-  const onMessage=e=>{
-   if(e.origin!=='https://id.alqurmanix.com'||!popup||e.source!==popup)return;
-   const m=e.data||{};
-   if(m.type!=='AQX_WALLET_IDENTITY_HANDOFF'||!validJwt(m.access_token))return;
-   const handedSession=typeof m.aqx_session_token==='string'&&/^[A-Za-z0-9_-]{20,512}$/.test(m.aqx_session_token)?m.aqx_session_token:'';
-   try{sessionStorage.setItem('aqx_identity_access_token',m.access_token);if(handedSession)sessionStorage.setItem('aqx_session_token',handedSession);else sessionStorage.removeItem('aqx_session_token');if(typeof m.aqx_session_id==='string')sessionStorage.setItem('aqx_session_id',m.aqx_session_id);if(typeof m.wallet_session_token==='string')sessionStorage.setItem('aqx_wallet_session_token',m.wallet_session_token)}catch(_){}
-   try{popup.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:m.nonce},'https://id.alqurmanix.com')}catch(_){}
-   finish({access_token:m.access_token,aqx_session_token:handedSession,wallet_session_token:sessionStorage.getItem('aqx_wallet_session_token')||''});
-  };
-  addEventListener('message',onMessage);
-  popup=window.open(IDENTITY_LOGIN,'aqxIdentityReauthentication','popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
-  if(!popup){removeEventListener('message',onMessage);return resolve({access_token:'',aqx_session_token:'',wallet_session_token:localWallet,reauth_error:'POPUP_BLOCKED'})}
-  timer=setTimeout(()=>finish(null),120000);
-  watch=setInterval(()=>{try{if(popup.closed)finish(null)}catch(_){finish(null)}},500);
-  return;
+  return{access_token:'',aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet,reauth_error:'AQX_IDENTITY_REFRESH_UNAVAILABLE'};
  }
- let channel;try{channel=new BroadcastChannel('aqx-wallet-deposit-session-v1')}catch(e){return resolve({access_token:'',aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet})}
- const nonce='dep-'+Date.now()+'-'+Math.random().toString(36).slice(2);let done=false;
- const finish=value=>{if(done)return;done=true;clearTimeout(timer);channel.close();if(value&&validJwt(value.access_token)){try{sessionStorage.setItem('aqx_identity_access_token',value.access_token);if(/^[A-Za-z0-9_-]{20,512}$/.test(value.aqx_session_token||''))sessionStorage.setItem('aqx_session_token',value.aqx_session_token);if(value.wallet_session_token)sessionStorage.setItem('aqx_wallet_session_token',value.wallet_session_token)}catch(_){}return resolve({access_token:value.access_token,aqx_session_token:/^[A-Za-z0-9_-]{20,512}$/.test(value.aqx_session_token||'')?value.aqx_session_token:'',wallet_session_token:value.wallet_session_token||''})}resolve({access_token:'',aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet})};
- const timer=setTimeout(()=>finish(null),8000);
- channel.onmessage=e=>{const m=e.data||{};if(m.type==='AQX_DEPOSIT_SESSION_RESPONSE'&&m.nonce===nonce)finish({access_token:m.access_token,aqx_session_token:typeof m.aqx_session_token==='string'?m.aqx_session_token:'',wallet_session_token:typeof m.wallet_session_token==='string'?m.wallet_session_token:''})};
- channel.postMessage({type:'AQX_DEPOSIT_SESSION_REQUEST',nonce});
-});
+ return{access_token:'',aqx_session_token:sessionOK?localSession:'',wallet_session_token:localWallet};
+};
 const gw=async(action,p={},ms)=>{
  const isVodafoneDeposit=action==='vodafone_cash_deposit';
  const walletSession=sessionStorage.getItem('aqx_wallet_session_token')||'';
