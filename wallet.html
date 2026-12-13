@@ -177,41 +177,67 @@ main{max-width:1100px;margin:0 auto}
 <script>
 (()=>{'use strict';
 /* ===== الإعدادات: عدّلها عند الربط ===== */
-const IDENTITY_HOME='https://id.alqurmanix.com/';
-const WALLET_GATEWAY='https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway';
+const CFG={DEV:true,HOSTS:['yourdomain.com'],HOME:'#'}; // DEV=false عند الرفع الحقيقي
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-let AC;
-const beep=(f=660,t=.12,ty='sine',v=.15)=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t);o.stop(AC.currentTime+t)}catch(e){}};
-async function redirectToIdentity(reason='يلزم تسجيل الدخول بالحساب الموحد',revoke=true){
- try{if(window.opener)window.opener.postMessage({type:'AQX_WALLET_AUTH_REQUIRED',reason},'https://id.alqurmanix.com')}catch(_){}
- if(!navigator.onLine){
-  document.body.innerHTML='<main style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f6ff;color:#16204a;font-family:Tahoma;text-align:center"><section><h2>تم قفل المحفظة</h2><p>انقطع الاتصال. لن تُفتح المحفظة مجددًا. عند عودة الإنترنت سيتم إبطال الجلسة ثم تحويلك تلقائيًا إلى الحساب الموحد.</p></section></main>';
-  addEventListener('online',async()=>{
-   if(revoke)try{await gatewayRequest('revoke_session')}catch(_){}
-   ['aqx_in','aqx_wallet_session_token','aqx_wallet_session_id','aqx_identity_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k));
-   location.replace(IDENTITY_HOME);
-  },{once:true});
-  return;
- }
- if(revoke)try{await gatewayRequest('revoke_session')}catch(_){}
- ['aqx_in','aqx_wallet_session_token','aqx_wallet_session_id','aqx_identity_access_token','aqx_session_token','aqx_session_id','aqx_wallet_deposit_entry'].forEach(k=>sessionStorage.removeItem(k));
- location.replace(IDENTITY_HOME);
-}
-/* الحماية الفعلية وصلاحية الدخول يقررهما محرك الخادم؛ لا توجد بوابة تطوير أو تجاوز محلي. */
-/* ===== التخزين غير الحساس ===== */
-const L=localStorage;
+/* ===== صوت ===== */
+let AC;const beep=(f=660,t=.12,ty='sine',v=.15)=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+t);o.stop(AC.currentTime+t)}catch(e){}};
+/* ===== حارس الدخول المباشر ===== */
+function alarm(){document.body.innerHTML='<div class="alarm"><h1>🚨 وصول غير مصرّح به 🚨</h1><p style="font-size:20px">تم رفض الدخول وتسجيل المحاولة. سيتم إخراجك الآن.</p></div>';
+ try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type='sawtooth';g.gain.value=.4;o.connect(g);g.connect(AC.destination);o.start();let k=0;setInterval(()=>{o.frequency.value=k++%2?600:1100},350)}catch(e){}
+ setTimeout(()=>location.replace('about:blank'),3800)}
+let ok=CFG.DEV;try{const r=document.referrer;if(r&&CFG.HOSTS.some(h=>new URL(r).hostname.endsWith(h))){ok=true;sessionStorage.setItem('aqx_gate','1')}if(sessionStorage.getItem('aqx_gate')==='1')ok=true}catch(e){}
+if(window.top!==window.self){try{window.top.location=location.href}catch(e){}ok=false}
+if(!ok){alarm();return}
+if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|facebookexternalhit|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
+/* ===== حماية ===== */
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.ctrlKey&&['u','s','p'].includes(k))||(e.ctrlKey&&e.shiftKey&&['i','j','c'].includes(k))){e.preventDefault();return false}});
+addEventListener('dragstart',e=>e.preventDefault());
+if(!CFG.DEV){setInterval(()=>{if(outerWidth-innerWidth>200||outerHeight-innerHeight>200){document.body.innerHTML='';alarm()}},1500)}
+/* ===== تخزين وتشفير ===== */
+const L=localStorage,hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hash(p,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:210000,hash:'SHA-256'},k,256))}
+const rnd=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return a};
 const name=new URLSearchParams(location.search).get('u')||L.aqx_name||'عميلنا الكريم';
-const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const show=id=>{['gate','create','login','app'].forEach(x=>{const el=$('#'+x);if(el)el.classList.toggle('hide',x!==id)});scrollTo(0,0)};
-/* لم تعد هناك شاشة دخول محلية أو كلمة مرور مخزنة في المتصفح. */
-/* ===== بوابة الحساب الموحد ===== */
-show('gate');
-$('#create')?.remove();$('#login')?.remove();
-const firstWelcome=!L.aqx_h;
-$('#gT').textContent=firstWelcome?'أهلاً بك يا '+name+' 👋':'مرحبًا بعودتك يا '+name+' 👑';
-$('#gP').textContent=firstWelcome?'يسعدنا انضمامك إلى AQX. محفظتك الرقمية جاهزة لتجربة مالية آمنة.':'سعداء برؤيتك من جديد. محفظتك بانتظارك.';
-$('#gL').textContent='';
+const show=id=>{['gate','create','login','app'].forEach(x=>$('#'+x).classList.toggle('hide',x!==id));scrollTo(0,0)};
+/* ===== تحقق البوتات ===== */
+const t0=Date.now();
+$$('[data-bot]').forEach(b=>{const a=2+rnd(1)[0]%8,c=2+rnd(1)[0]%8;b.dataset.ans=a+c;b.innerHTML=`🤖 هل أنت إنسان؟ ${a} + ${c} = <input inputmode="numeric" maxlength="2">`;
+ b.querySelector('input').oninput=e=>{b.classList.toggle('ok',+e.target.value===+b.dataset.ans);chk()}});
+const bot=el=>el.closest('.card').querySelector('[data-bot]').classList.contains('ok')&&!el.closest('.card').querySelector('.hp').value&&Date.now()-t0>2500;
+/* ===== عين الإظهار ===== */
+$$('[data-eye]').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.eye);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁️':'🙈';beep(500,.05)});
+/* ===== البوابة الذكية ===== */
+const first=!L.aqx_h,fmt=d=>new Intl.DateTimeFormat('ar-EG',{dateStyle:'full',timeStyle:'short'}).format(d);
+$('#gT').textContent=first?`أهلاً بك يا ${name} 👋`:`مرحبًا بعودتك يا ${name} 👑`;
+$('#gP').textContent=first?'يسعدنا انضمامك إلى AQX. محفظتك الرقمية بالدولار جاهزة للتفعيل: إيداع وسحب وتحويل فوري بأعلى معايير الحماية. لنبدأ بتأمينها بكلمة سر خاصة بك.':'سعداء برؤيتك من جديد. محفظتك محمية ومشفّرة وبانتظارك. أدخل كلمة السر لمتابعة إدارة أموالك بثقة.';
+$('#gL').textContent=first?'الخطوة التالية: إنشاء كلمة السر':'آخر دخول: '+fmt(new Date(+L.aqx_last));
 $('#gB').style.animation='pgr 3.2s linear forwards';
+if(sessionStorage.aqx_in!=='1')setTimeout(()=>show(first?'create':'login'),3300);
+/* ===== إنشاء كلمة السر ===== */
+const R={len:v=>v.length>=8,up:v=>/[A-Z]/.test(v),lo:v=>/[a-z]/.test(v),nu:v=>/\d/.test(v),sy:v=>/[^A-Za-z0-9\s]/.test(v),ns:v=>v.length>0&&!/\s/.test(v)};
+function chk(){const v=$('#p1').value;let n=0;$$('#rules li').forEach(li=>{const g=R[li.dataset.r](v);li.classList.toggle('ok',g);n+=g});
+ const b=$('#sbar');b.style.width=n/6*100+'%';b.style.background=n<3?'var(--r)':n<5?'var(--g)':'var(--neon)';b.style.boxShadow=n==6?'0 0 14px var(--neon)':'none';
+ const m=v&&v===$('#p2').value;$('#e1').textContent=$('#p2').value&&!m?'كلمتا السر غير متطابقتين':'';
+ $('#mk').disabled=!(n==6&&m&&bot($('#mk')));
+ $('#go').disabled=!($('#lp').value.length>=1&&bot($('#go')))}
+['p1','p2','lp'].forEach(i=>$('#'+i).addEventListener('input',chk));
+$('#mk').onclick=async()=>{const c=$('#create .card');c.querySelector('.laser').classList.add('on');beep(880,.1);
+ const salt=hex(crypto.getRandomValues(new Uint8Array(16)));L.aqx_s=salt;L.aqx_h=await hash($('#p1').value,salt);
+ const w='AQX-'+(rnd(1)[0]%9000+1000)+'-'+(rnd(1)[0]%9000+1000),n='5821 '+(rnd(1)[0]%9000+1000)+' '+(rnd(1)[0]%9000+1000)+' '+(rnd(1)[0]%9000+1000);
+ L.aqx_wid=w;L.aqx_wno=n;L.aqx_name=name;L.aqx_bal='12480.55';$('#p1').value=$('#p2').value='';
+ setTimeout(()=>{c.querySelector('.laser').classList.remove('on');beep(1046,.3);
+  modal(`<div class="tick">✓</div><h1>تم تفعيل محفظتك بنجاح 🎉</h1><p class="s">تم إنشاء كلمة السر وتشفيرها. احتفظ ببيانات محفظتك:</p>
+  <div class="copy"><span>${w}</span><small>معرّف المحفظة</small><button data-c="${w}">نسخ</button></div>
+  <div class="copy"><span>${n}</span><small>رقم المحفظة</small><button data-c="${n}">نسخ</button></div>
+  <button class="btn" id="enter" style="margin-top:12px">ادخل محفظتك الآن</button>`,1)},900)};
+/* ===== دخول مع حماية من التخمين ===== */
+let fails=+sessionStorage.aqx_f||0,lockT=+sessionStorage.aqx_l||0;
+$('#go').onclick=async()=>{if(Date.now()<lockT){$('#e2').textContent='محاولات كثيرة. حاول بعد '+Math.ceil((lockT-Date.now())/1000)+' ثانية';return}
+ $('#lz').classList.add('on');const h=await hash($('#lp').value,L.aqx_s);
+ setTimeout(()=>{$('#lz').classList.remove('on');
+  if(h===L.aqx_h){fails=0;sessionStorage.aqx_f=0;enter()}else{fails++;sessionStorage.aqx_f=fails;beep(180,.4,'sawtooth');$('#e2').textContent=`كلمة السر غير صحيحة (${fails}/5)`;if(fails>=5){lockT=Date.now()+60000;sessionStorage.aqx_l=lockT;fails=0;sessionStorage.aqx_f=0;$('#e2').textContent='تم قفل الدخول لمدة دقيقة حمايةً لحسابك'}}},1800)};
+$('#lp').addEventListener('keydown',e=>e.key==='Enter'&&!$('#go').disabled&&$('#go').click());
 /* ===== نوافذ ===== */
 function modal(h,lock){const m=document.createElement('div');m.className='mv';m.innerHTML=`<div class="mb">${h}${lock?'':'<div style="margin-top:14px">'+ad(300,250)+'</div>'}</div>`;$('#mroot').appendChild(m);if(!lock)m.onclick=e=>e.target===m&&m.remove();
  m.addEventListener('click',e=>{const c=e.target.dataset.c;if(c){navigator.clipboard&&navigator.clipboard.writeText(c);e.target.textContent='تم ✓';beep(900,.08)}if(e.target.id==='enter'){m.remove();enter()}if(e.target.dataset.x!==undefined)m.remove()});return m}
@@ -242,7 +268,7 @@ const li=([i,n,h,u])=>`<a class="ni" href="${h}" ${u?`data-up="${n}"`:''}><i>${i
 $('#nav').innerHTML=TOP.map(([i,n,h,a])=>`<a class="ni ${a?'act':''}" href="${h}"><i>${i}</i>${n}</a>`).join('')+'<div style="height:8px"></div>'+GR.map(([i,n,a])=>`<div class="gp"><button class="ni gh"><span><i>${i}</i>${n}</span><b>▼</b></button><div class="gb">${a.map(li).join('')}</div></div>`).join('');
 $$('.gh').forEach(b=>b.onclick=()=>{b.parentNode.classList.toggle('on');beep(600,.04)});
 const UM=[['الحساب',[['👤','ملفي الشخصي','profile.html'],['🪪','توثيق الهوية','kyc.html'],['🏦','الحسابات البنكية','banks.html'],['💳','بطاقاتي','cards.html',1],['👥','المستفيدون','beneficiaries.html']]],['الأمان',[['🛡️','مركز الأمان','security.html'],['🔐','المصادقة الثنائية','2fa.html'],['💻','الأجهزة والجلسات','devices.html'],['🕵️','سجل النشاط','activity.html']]],['التفضيلات',[['🔔','الإشعارات','notifications.html'],['🌐','اللغة والعملة','language.html'],['🎨','المظهر','theme.html',1],['🎁','ادعُ أصدقاءك','referral.html'],['⚙️','الإعدادات','settings.html'],['❓','المساعدة','help.html']]]];
-function ud(){$('#udd').innerHTML=`<div class="uc"><b>${escapeHtml(name)}</b>${escapeHtml(L.aqx_wid||'')}<br>${escapeHtml(L.aqx_wno||'')}<div><span id="cd"></span><br><span id="ct"></span></div></div>`+UM.map(([t,a])=>`<h5>${t}</h5>`+a.map(li).join('')).join('')+'<h5>الجلسة</h5><a class="ni" href="#" id="lk"><i>🔒</i>قفل المحفظة</a><a class="ni" href="#" id="lo"><i>🚪</i>تسجيل الخروج</a>';
+function ud(){$('#udd').innerHTML=`<div class="uc"><b>${name}</b>${L.aqx_wid}<br>${L.aqx_wno}<div><span id="cd"></span><br><span id="ct"></span></div></div>`+UM.map(([t,a])=>`<h5>${t}</h5>`+a.map(li).join('')).join('')+'<h5>الجلسة</h5><a class="ni" href="#" id="lk"><i>🔒</i>قفل المحفظة</a><a class="ni" href="#" id="lo"><i>🚪</i>تسجيل الخروج</a>';
  $('#lk').onclick=e=>{e.preventDefault();eject('تم قفل المحفظة. أدخل كلمة السر للمتابعة.')};$('#lo').onclick=e=>{e.preventDefault();eject('تم تسجيل خروجك بأمان.')};tick()}
 document.addEventListener('click',e=>{const u=e.target.closest('[data-up]');if(u){e.preventDefault();upgrade(u.dataset.up);tg(false);$('#udd').classList.remove('on')}const u2=e.target.closest('[data-upg]');if(u2)upgrade(u2.dataset.upg);if(e.target.closest('.ni[href]:not([data-up])'))tg(false);if(!e.target.closest('#udd,#um,#av'))$('#udd').classList.remove('on')});
 /* ===== عرض ===== */
@@ -277,141 +303,62 @@ document.addEventListener('click',event=>{
  const link=event.target&&event.target.closest?event.target.closest('a[href="deposit.html"]'):null;
  if(link)sessionStorage.setItem('aqx_wallet_deposit_entry',String(Date.now()));
 });
-/* ===== مصادقة المحرك والجلسة المركزية ===== */
-function identityCredentials(){
- return {
-  jwt:sessionStorage.getItem('aqx_identity_access_token')||'',
-  identitySession:sessionStorage.getItem('aqx_session_token')||'',
-  serviceSession:sessionStorage.getItem('aqx_service_session_token')||'',
-  walletSession:sessionStorage.getItem('aqx_wallet_session_token')||''
- };
-}
-async function gatewayRequest(action,extra={}){
- const c=identityCredentials();
- const hasJwt=c.jwt.split('.').length===3&&/^[A-Za-z0-9_-]{40,64}$/.test(c.identitySession);
- const hasService=/^[A-Za-z0-9_-]{40,64}$/.test(c.serviceSession);
- if(!hasJwt&&!hasService)return {ok:false,result:{error:'AQX_CENTRAL_SESSION_REQUIRED'}};
- const headers={'Content-Type':'application/json','apikey':'sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM'};
- if(hasJwt){headers['Authorization']='Bearer '+c.jwt;headers['x-aqx-session']=c.identitySession;}
- if(hasService)headers['x-aqx-service-session']=c.serviceSession;
- if(c.walletSession)headers['x-aqx-wallet-session']=c.walletSession;
- try{
-  const response=await fetch(WALLET_GATEWAY,{method:'POST',headers,body:JSON.stringify({action,...extra}),cache:'no-store',credentials:'omit'});
-  const result=await response.json().catch(()=>({}));
-  return {ok:response.ok&&result.ok===true,result};
- }catch(_){return {ok:false,result:{error:'NETWORK_OR_GATEWAY_UNAVAILABLE'}}}
-}
-addEventListener('pageshow',async event=>{
- if(event.persisted&&sessionStorage.aqx_in==='1'){
-  const check=await gatewayRequest('wallet_session_touch');
-  if(!check.ok)eject('تم رفض استئناف الصفحة من ذاكرة المتصفح؛ سجّل الدخول مجددًا.');
- }
-});
-async function loadActualBalance(){
- const call=await gatewayRequest('snapshot');
- const result=call.result||{};
- const amount=Number(result?.data?.available_balance),restricted=Number(result?.data?.restricted_balance);
- if(!call.ok||!Number.isFinite(amount)||amount<0||!Number.isFinite(restricted)||restricted<0)return false;
- const walletId=String(result?.data?.wallet_id||'');
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(walletId))return false;
- localStorage.setItem('aqx_wallet_id',walletId);
- localStorage.setItem('aqx_wallet_snapshot',JSON.stringify({wallet_id:walletId,available_balance:amount,restricted_balance:restricted,total_balance:Number(result?.data?.total_balance??amount+restricted),currency:result?.data?.currency||'USD',saved_at:Date.now()}));
- bal=amount;restrictedBal=restricted;liveBalanceReady=true;renderBal();
- try{const channel=new BroadcastChannel('aqx-wallet-balance');channel.postMessage({type:'snapshot-updated'});channel.close()}catch(_){}
- return true;
-}
-async function openWalletFromServiceSession(token){
- if(!/^[A-Za-z0-9_-]{40,64}$/.test(token)){redirectToIdentity('تصريح جلسة الحساب الموحد غير صالح');return;}
- sessionStorage.setItem('aqx_service_session_token',token);
- const opened=await gatewayRequest('open_wallet_session');
- const walletToken=opened.result?.data?.session_token;
- if(!opened.ok||typeof walletToken!=='string'||!/^[A-Za-z0-9_-]{40,64}$/.test(walletToken)){redirectToIdentity('تعذر اعتماد جلسة المحفظة');return;}
- sessionStorage.setItem('aqx_wallet_session_token',walletToken);
- sessionStorage.setItem('aqx_wallet_session_id',String(opened.result.data.session_id||''));
- enter(true);
- const valid=await loadActualBalance();
- if(!valid){await eject('تعذر التحقق من جلسة المحفظة أو بيانات الحساب.');return;}
-}
-async function openWalletFromIdentity(d){
- sessionStorage.setItem('aqx_identity_access_token',d.access_token);
- sessionStorage.setItem('aqx_session_token',d.aqx_session_token);
- if(typeof d.aqx_session_id==='string')sessionStorage.setItem('aqx_session_id',d.aqx_session_id);
- const opened=await gatewayRequest('open_wallet_session');
- const token=opened.result?.data?.session_token;
- if(!opened.ok||typeof token!=='string'||!/^[A-Za-z0-9_-]{40,64}$/.test(token)){redirectToIdentity('تعذر اعتماد جلسة المحفظة');return;}
- sessionStorage.setItem('aqx_wallet_session_token',token);
- sessionStorage.setItem('aqx_wallet_session_id',String(opened.result.data.session_id||''));
- enter(true);
- const valid=await loadActualBalance();
- if(!valid){await eject('تعذر التحقق من جلسة المحفظة أو بيانات الحساب.');return;}
- if(d.nonce&&window.opener)window.opener.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:d.nonce,verified:true},'https://id.alqurmanix.com');
-}
+/* ===== رصيد المحفظة الفعلي من بوابة AQX ===== */
 window.addEventListener('message',e=>{
  if(e.origin!=='https://id.alqurmanix.com'||e.source!==window.opener)return;
  const d=e.data;
- if(!d||d.type!=='AQX_WALLET_IDENTITY_HANDOFF'||typeof d.access_token!=='string'||d.access_token.split('.').length!==3||typeof d.aqx_session_token!=='string'||!/^[A-Za-z0-9_-]{40,64}$/.test(d.aqx_session_token))return;
- openWalletFromIdentity(d);
+ if(!d||d.type!=='AQX_WALLET_IDENTITY_HANDOFF'||typeof d.access_token!=='string'||d.access_token.split('.').length!==3||typeof d.aqx_session_token!=='string'||d.aqx_session_token.length<20)return;
+ sessionStorage.setItem('aqx_identity_access_token',d.access_token);
+ sessionStorage.setItem('aqx_session_token',d.aqx_session_token);
+ if(typeof d.aqx_session_id==='string')sessionStorage.setItem('aqx_session_id',d.aqx_session_id);
+ window.opener.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:d.nonce},'https://id.alqurmanix.com');
+ loadActualBalance();
 });
-async function resumeWalletAfterReload(){
- const nav=performance.getEntriesByType('navigation')[0];
- const c=identityCredentials();
- if(!nav||nav.type!=='reload'||(!(/^[A-Za-z0-9_-]{40,64}$/.test(c.serviceSession))&&!(c.jwt.split('.').length===3&&/^[A-Za-z0-9_-]{40,64}$/.test(c.identitySession)))||!/^[A-Za-z0-9_-]{40,64}$/.test(c.walletSession)){
-  redirectToIdentity('الدخول المباشر غير مسموح؛ افتح المحفظة من لوحة الحساب الموحد');
-  return;
- }
- const resumed=await gatewayRequest('wallet_session_refresh');
- if(!resumed.ok){redirectToIdentity('انتهت الجلسة أو تم تجاوز عدد مرات التحديث المسموح');return;}
- enter(true);
- const valid=await loadActualBalance();
- if(!valid)eject('الجلسة غير صالحة. سجّل الدخول من الحساب الموحد.');
+
+async function loadActualBalance(){
+ const jwt=sessionStorage.getItem('aqx_identity_access_token')||'';
+ const identitySession=sessionStorage.getItem('aqx_session_token')||'';
+ if(jwt.split('.').length!==3||!identitySession)return false;
+ try{
+  const response=await fetch('https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway',{
+   method:'POST',headers:{'Content-Type':'application/json','apikey':'sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM','Authorization':'Bearer '+jwt,'x-aqx-session':identitySession},
+   body:JSON.stringify({action:'snapshot'}),cache:'no-store',credentials:'omit'
+  });
+  const result=await response.json().catch(()=>({}));
+  const amount=Number(result?.data?.available_balance),restricted=Number(result?.data?.restricted_balance);
+  if(!response.ok||result.ok!==true||!Number.isFinite(amount)||amount<0||!Number.isFinite(restricted)||restricted<0)return false;
+  const walletId=String(result?.data?.wallet_id||'');
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(walletId))return false;
+  localStorage.setItem('aqx_wallet_id',walletId);
+  localStorage.setItem('aqx_wallet_snapshot',JSON.stringify({wallet_id:walletId,available_balance:amount,restricted_balance:restricted,total_balance:Number(result?.data?.total_balance??amount+restricted),currency:result?.data?.currency||'USD',saved_at:Date.now()}));
+  bal=amount;restrictedBal=restricted;liveBalanceReady=true;renderBal();try{const channel=new BroadcastChannel('aqx-wallet-balance');channel.postMessage({type:'snapshot-updated'});channel.close()}catch(_){}return true;
+ }catch{return false}
 }
 /* ===== دخول / طرد ===== */
-let lastActivityAt=Date.now(),lastTouchAt=0;
-async function markWalletActivity(){
- lastActivityAt=Date.now();
- clearTimeout(lockI);
- lockI=setTimeout(()=>eject('انتهت الجلسة بعد 15 دقيقة من الخمول.'),15*60*1000);
- if(Date.now()-lastTouchAt>30000){
-  lastTouchAt=Date.now();
-  const touch=await gatewayRequest('wallet_session_touch');
-  if(!touch.ok)eject('رفض محرك AQX استمرار الجلسة.');
- }
-}
-function enter(resume){
- if(blocked)return;
- sessionStorage.aqx_in='1';
- bal=0;liveBalanceReady=false;show('app');beep(784,.15);
- $('#uname').textContent=name;$('#yr').textContent=new Date().getFullYear();ud();renderBal();
- clearInterval(balanceRefreshTimer);
- balanceRefreshTimer=setInterval(()=>{if(sessionStorage.aqx_in==='1'&&Date.now()-lastActivityAt<60000)loadActualBalance()},30000);
- renderTx();setInterval(tick,1000);lastActivityAt=Date.now();lastTouchAt=Date.now();
- ['click','keydown','touchstart','pointerdown','pointermove','mousemove','scroll'].forEach(e=>addEventListener(e,markWalletActivity,{passive:true}));
- addEventListener('visibilitychange',()=>{if(!document.hidden)markWalletActivity()});
- clearTimeout(lockI);lockI=setTimeout(()=>eject('انتهت الجلسة بعد 15 دقيقة من الخمول.'),15*60*1000);
-}
-async function eject(msg){
- adT.forEach(t=>{clearTimeout(t);clearInterval(t)});clearInterval(balanceRefreshTimer);clearTimeout(lockI);
- $('.mv,.toast').forEach(m=>m.remove());
- await redirectToIdentity(msg||'تم إنهاء جلسة المحفظة',true);
-}
+function enter(resume){if(blocked)return;sessionStorage.aqx_in='1';if(!resume)sessionStorage.aqx_rl=0;bal=0;liveBalanceReady=false;show('app');beep(784,.15);
+ $('#uname').textContent=name;$('#yr').textContent=new Date().getFullYear();ud();renderBal();loadActualBalance();clearInterval(balanceRefreshTimer);balanceRefreshTimer=setInterval(loadActualBalance,30000);renderTx();setInterval(tick,1000);L.aqx_last=Date.now();
+ const idle=()=>{clearTimeout(lockI);lockI=setTimeout(()=>eject('تم إنهاء الجلسة بعد 15 دقيقة من عدم النشاط.'),15*60*1000)};['click','keydown','touchstart','pointerdown','pointermove','mousemove','scroll'].forEach(e=>addEventListener(e,idle,{passive:true}));idle();
+ adT.push(setTimeout(popAd,15000),setTimeout(toastAd,30000),setTimeout(fullAd,90000),setInterval(toastAd,60000))}
+function eject(msg){adT.forEach(t=>{clearTimeout(t);clearInterval(t)});clearTimeout(lockI);clearTimeout(offT);sessionStorage.removeItem('aqx_in');sessionStorage.aqx_rl=0;$$('.mv,.toast').forEach(m=>m.remove());$('#lp').value='';$('#udd').classList.remove('on');show('login');$('#e2').textContent=msg;chk();setTimeout(()=>{const g=$('#login .card');g&&g.scrollIntoView()},50)}
 $('#mn').onclick=()=>tg(!$('#sd').classList.contains('on'));$('#ov').onclick=()=>tg(false);
 function tg(o){$('#sd').classList.toggle('on',o);$('#ov').classList.toggle('on',o);if(o)beep(700,.06)}
 $('#um').onclick=$('#av').onclick=e=>{e.stopPropagation();$('#udd').classList.toggle('on');beep(640,.05)};
-/* ===== إشارات المخاطر إلى محرك الجلسات ===== */
+/* ===== سياسة الشبكة: إنهاء الجلسة عند تغيّر الشبكة أو انقطاع الإنترنت ===== */
 let networkEnding=false;
 function terminateForNetwork(message){
  if(networkEnding||sessionStorage.aqx_in!=='1')return;
  networkEnding=true;
- eject(message+' — تم إنهاء الجلسة، ويلزم تسجيل الدخول من الحساب الموحد.');
+ const m=modal('<div class="tick" style="background:linear-gradient(135deg,#ff7a59,#ff3b5c)">📡</div><h1>'+message+'</h1><p class="s">تم إنهاء الجلسة لأسباب أمنية. سجّل الدخول مرة أخرى للمتابعة.</p>',1);
+ setTimeout(()=>{m.remove();eject(message+' تم إنهاء الجلسة.');},1200);
 }
 const cn=navigator.connection;
 let net0=cn?(cn.type||cn.effectiveType||''):'';
 if(cn)cn.addEventListener('change',()=>{
  const next=cn.type||cn.effectiveType||'';
- if(next!==net0){net0=next;terminateForNetwork('تم رصد تغيّر الشبكة');}
+ if(next!==net0){net0=next;terminateForNetwork('تم تغيير الشبكة');}
 });
 addEventListener('offline',()=>terminateForNetwork('انقطع اتصال الإنترنت'));
-/* إعادة التوجيه وإبطال الجلسة عند عودة الاتصال تتم عبر redirectToIdentity. */
+addEventListener('online',()=>{/* لا يُعاد فتح جلسة تم إنهاؤها بسبب انقطاع الاتصال */});
 /* ===== تبويب واحد فقط ===== */
 const TID=Math.random().toString(36).slice(2);
 (function(){const k='aqx_tab',rd=()=>{try{return JSON.parse(L[k]||'null')}catch(e){return null}},o=rd();
@@ -453,25 +400,15 @@ up.onclick=()=>{up.classList.add('fl');for(let i=0;i<26;i++)setTimeout(()=>beep(
 function toastAd(){toast('📢 <b>إعلان</b><br>أعلن لدينا: مساحة إشعارات مدفوعة تصل لكل مستخدمي AQX.');beep(1200,.1)}
 function popAd(){const d=8,m=modal(`<small style="color:var(--mut)">إعلان · يُغلق تلقائيًا عند اكتمال الشريط</small><div style="margin-top:10px">${ad(300,250)}</div><div class="adpb" style="--d:${d}s"><i></i></div>`,1);setTimeout(()=>m.remove(),d*1000)}
 function fullAd(){const d=6,f=document.createElement('div');f.className='mv';f.style.cssText='z-index:300;background:linear-gradient(135deg,#e8eaff,#fff4d6)';f.innerHTML=`<div style="width:100%;max-width:560px;text-align:center"><small style="color:var(--mut)">إعلان بملء الشاشة</small>${ad(560,420).replace('height:420px','height:60vh')}<div class="adpb" style="--d:${d}s"><i></i></div><button class="btn hide" id="fx" style="margin-top:14px">متابعة إلى المحفظة</button></div>`;document.body.appendChild(f);setTimeout(()=>{const x=f.querySelector('#fx');x.classList.remove('hide');x.onclick=()=>f.remove()},d*1000)}
-/* ===== نقطة الدخول: تسليم مركزي أو استئناف تحديث واحد ===== */
-show('gate');
-const initialNav=performance.getEntriesByType('navigation')[0];
-const launchParams=new URLSearchParams(location.hash.slice(1));
-const launchServiceSession=launchParams.get('aqx_service_session')||'';
-if(launchServiceSession&&/^[A-Za-z0-9_-]{40,64}$/.test(launchServiceSession)){
- history.replaceState(null,'',location.pathname+location.search);
- openWalletFromServiceSession(launchServiceSession);
-}else if(initialNav&&initialNav.type==='reload'){
- resumeWalletAfterReload();
-}else if(!window.opener){
- redirectToIdentity('لا يمكن فتح رابط المحفظة مباشرة');
-}else{
- const handoffTimeout=setTimeout(()=>{
-  if(sessionStorage.aqx_in!=='1')redirectToIdentity('لم يصل اعتماد الحساب الموحد');
- },8000);
- window.addEventListener('message',e=>{
-  if(e.origin==='https://id.alqurmanix.com'&&e.source===window.opener&&e.data?.type==='AQX_WALLET_IDENTITY_HANDOFF')clearTimeout(handoffTimeout);
- },{once:true});
+/* ===== استئناف الجلسة: السماح بثلاث عمليات تحديث فقط ===== */
+if(sessionStorage.aqx_in==='1'&&L.aqx_h){
+ const nav=performance.getEntriesByType('navigation')[0];
+ if(nav&&nav.type==='reload'){
+  const refreshes=(parseInt(sessionStorage.aqx_rl||'0',10)||0)+1;
+  sessionStorage.aqx_rl=String(refreshes);
+  if(refreshes>3)eject('تم إنهاء الجلسة بعد تجاوز الحد المسموح: 3 مرات تحديث.');
+  else enter(true);
+ }else enter(true);
 }
 })();
 </script>
