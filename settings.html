@@ -1,1 +1,80 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08111f"><title>الإعدادات | AQX Wallet</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><link rel="stylesheet" href="wallet-ui.css"></head><body data-page="settings"><main class="app"><header class="top"><div class="brand"><div class="mark">◈</div><div><b>AQX WALLET</b><small>المحفظة الموحدة</small></div></div><div class="topright"><div class="datebox"><b>إدارة المحفظة</b><br>   </div><button class="iconbtn" id="openMenu" aria-label="فتح القائمة">☰</button></div></header><section class="welcome"><div class="eyebrow">AQX · الخدمات المالية</div><h1>الإعدادات</h1><p>إدارة تفضيلات المحفظة.</p></section><div class="maincontent"></div><footer class="footer"><span>© AQX</span><span>AQX Universal Wallet</span></footer></main><script src="wallet-ui.js"></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f6ff">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>إعدادات المحفظة | AQX Wallet</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="wallet-ui.css">
+<style>
+.settings-wrap{max-width:900px;margin:0 auto;padding:8px 16px 34px}
+.settings-group{background:#fff;border:1px solid #e7e9f3;border-radius:20px;padding:8px 18px;margin:18px 0;box-shadow:0 10px 28px rgba(30,45,90,.045)}
+.settings-row{display:flex;align-items:center;gap:14px;min-height:76px;padding:13px 2px;color:inherit;text-decoration:none;border-bottom:1px solid #edf0f6}
+.settings-row:last-child{border-bottom:0}
+.settings-icon{width:42px;height:42px;flex:0 0 42px;border-radius:14px;background:#f0f1ff;display:grid;place-items:center;font-size:20px}
+.settings-copy{flex:1;min-width:0}
+.settings-copy strong{display:block;font-size:15px;font-weight:800;color:#20294a}
+.settings-copy small{display:block;margin-top:4px;font-size:12px;line-height:1.7;color:#78819b}
+.settings-arrow{color:#8b93aa;font-size:20px}
+.settings-tag{font-size:11px;font-weight:800;color:#68728e;background:#f2f4f8;border-radius:20px;padding:5px 9px;white-space:nowrap}
+.settings-note{font-size:12px;color:#77819a;line-height:1.9;padding:4px 4px 12px}
+@media(max-width:520px){.settings-group{padding:6px 13px}.settings-row{gap:10px}.settings-icon{width:38px;height:38px;flex-basis:38px}}
+</style>
+</head>
+<body data-page="settings">
+<main class="app">
+<header class="top">
+  <a class="brand" href="wallet.html" style="text-decoration:none;color:inherit">
+    <div class="mark">◈</div><div><b>AQX WALLET</b><small>المحفظة الموحدة</small></div>
+  </a>
+  <div class="topright">
+    <div class="datebox"><b>إعدادات المستخدم</b></div>
+    <button class="iconbtn" id="openMenu" aria-label="فتح القائمة">☰</button>
+  </div>
+</header>
+<section class="welcome">
+  <div class="eyebrow">AQX · حسابك ومحفظتك</div>
+  <h1>إعدادات المحفظة</h1>
+  <p>المعلومات والروابط الأساسية الخاصة باستخدام محفظة AQX.</p>
+</section>
+<section class="settings-wrap" aria-label="إعدادات المحفظة">
+  <div class="settings-group">
+    <a class="settings-row" href="support.html">
+      <span class="settings-icon" aria-hidden="true">🎧</span>
+      <span class="settings-copy"><strong>الدعم الفني والمساعدة</strong><small>الحصول على المساعدة والتواصل مع فريق دعم AQX.</small></span>
+      <span class="settings-arrow" aria-hidden="true">‹</span>
+    </a>
+  </div>
+  <div class="settings-group">
+    <a class="settings-row" href="terms.html">
+      <span class="settings-icon" aria-hidden="true">📄</span>
+      <span class="settings-copy"><strong>الشروط والأحكام</strong><small>الاطلاع على شروط استخدام محفظة AQX.</small></span>
+      <span class="settings-arrow" aria-hidden="true">‹</span>
+    </a>
+    <a class="settings-row" href="privacy.html">
+      <span class="settings-icon" aria-hidden="true">🔒</span>
+      <span class="settings-copy"><strong>سياسة الخصوصية</strong><small>معرفة كيفية التعامل مع البيانات والمعلومات الشخصية.</small></span>
+      <span class="settings-arrow" aria-hidden="true">‹</span>
+    </a>
+  </div>
+  <div class="settings-group">
+    <div class="settings-row">
+      <span class="settings-icon" aria-hidden="true">📱</span>
+      <span class="settings-copy"><strong>إصدار التطبيق</strong><small>إصدار واجهة المحفظة الحالية.</small></span>
+      <span class="settings-tag">غير معلن</span>
+    </div>
+    <a class="settings-row" href="about.html">
+      <span class="settings-icon" aria-hidden="true">ⓘ</span>
+      <span class="settings-copy"><strong>معلومات المحفظة</strong><small>نبذة تعريفية عن AQX Wallet والخدمات المتاحة.</small></span>
+      <span class="settings-arrow" aria-hidden="true">‹</span>
+    </a>
+  </div>
+  <p class="settings-note">تسجيل الدخول وإدارة الهوية يتمان من خلال حساب AQX الموحد. هذه الصفحة مخصصة لإعدادات ومعلومات مستخدم المحفظة فقط.</p>
+</section>
+<footer class="footer"><span>© AQX</span><span>AQX Universal Wallet</span></footer>
+</main>
+<script src="wallet-ui.js"></script>
+</body>
+</html>
