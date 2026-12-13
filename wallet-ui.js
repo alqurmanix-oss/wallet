@@ -1,4 +1,4 @@
-(async()=>{const $=s=>document.querySelector(s);const body=document.body;body.style.visibility="hidden";
+(async()=>{const $=s=>document.querySelector(s);const body=document.body;body.style.visibility="visible";
 const AQX_WALLET_API="https://mdruncdwyinpokevymgf.supabase.co/functions/v1/aqx-wallet-gateway";
 const AQX_WALLET_KEY="sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM";
 function aqxWalletIdentityJwt(){const t=sessionStorage.getItem("aqx_identity_access_token")||"";return t.split(".").length===3?t:"";}
