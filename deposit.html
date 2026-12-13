@@ -166,6 +166,8 @@ async function ensureDepositSession(){
  let exp=0;try{exp=Number(JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp||0)}catch(_){}
  if(token.split('.').length!==3||!exp||exp*1000<=Date.now()+30000||!/^[A-Za-z0-9_-]{40,64}$/.test(identitySession)||!/^[A-Za-z0-9_-]{40,64}$/.test(walletSession))return false;
  sessionStorage.setItem('aqx_identity_access_token',token);sessionStorage.setItem('aqx_session_token',identitySession);sessionStorage.setItem('aqx_wallet_session_token',walletSession);
+ const sessionCheck=await gw('statement',{limit:1});
+ if(!sessionCheck.ok)return false;
  const snapshot=await ENGINE.snapshot(true);
  return !!(snapshot&&ENGINE.walletId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ENGINE.walletId));
 }
