@@ -186,10 +186,11 @@ const requestDepositIdentityToken=(interactive=false,force=false)=>new Promise(r
   const onMessage=e=>{
    if(e.origin!=='https://id.alqurmanix.com'||!popup||e.source!==popup)return;
    const m=e.data||{};
-   if(m.type!=='AQX_WALLET_IDENTITY_HANDOFF'||!validJwt(m.access_token)||typeof m.aqx_session_token!=='string'||m.aqx_session_token.length<20)return;
-   try{sessionStorage.setItem('aqx_identity_access_token',m.access_token);sessionStorage.setItem('aqx_session_token',m.aqx_session_token);if(typeof m.aqx_session_id==='string')sessionStorage.setItem('aqx_session_id',m.aqx_session_id);if(typeof m.wallet_session_token==='string')sessionStorage.setItem('aqx_wallet_session_token',m.wallet_session_token)}catch(_){}
+   if(m.type!=='AQX_WALLET_IDENTITY_HANDOFF'||!validJwt(m.access_token))return;
+   const handedSession=typeof m.aqx_session_token==='string'&&/^[A-Za-z0-9_-]{20,512}$/.test(m.aqx_session_token)?m.aqx_session_token:'';
+   try{sessionStorage.setItem('aqx_identity_access_token',m.access_token);if(handedSession)sessionStorage.setItem('aqx_session_token',handedSession);else sessionStorage.removeItem('aqx_session_token');if(typeof m.aqx_session_id==='string')sessionStorage.setItem('aqx_session_id',m.aqx_session_id);if(typeof m.wallet_session_token==='string')sessionStorage.setItem('aqx_wallet_session_token',m.wallet_session_token)}catch(_){}
    try{popup.postMessage({type:'AQX_WALLET_HANDOFF_ACK',nonce:m.nonce},'https://id.alqurmanix.com')}catch(_){}
-   finish({access_token:m.access_token,aqx_session_token:m.aqx_session_token,wallet_session_token:sessionStorage.getItem('aqx_wallet_session_token')||''});
+   finish({access_token:m.access_token,aqx_session_token:handedSession,wallet_session_token:sessionStorage.getItem('aqx_wallet_session_token')||''});
   };
   addEventListener('message',onMessage);
   popup=window.open(IDENTITY_LOGIN,'aqxIdentityReauthentication','popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
@@ -323,7 +324,7 @@ function diag(){const rep=['AQX Deposit Diagnostics '+new Date().toISOString(),'
  const v=sheet(`<h2>🩺 تقرير التشخيص</h2><p style="color:var(--mut);margin:6px 0;line-height:1.9;font-size:13px">لا يحتوي كلمات مرور ولا توكنات. أرسله للدعم لتحديد السبب بدقة.</p><textarea readonly style="width:100%;height:240px;direction:ltr;font-size:11px;border-radius:12px;border:1px solid var(--bd);padding:8px;-webkit-user-select:text;user-select:text">${rep.replace(/</g,'&lt;')}</textarea><button class="btn" id="cpd">نسخ التقرير</button><button class="btn gl" data-x>إغلاق</button>`,'#5B4BFF');v.querySelector('#cpd').onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText(rep);e.target.textContent='تم النسخ ✓'}}
 /* ===== الحفاظ على الجلسة ===== */
 let renewing=0;
-async function keep(){await loadBal();if((ENGINE.st===401||ENGINE.st===403)&&!renewing)renew()}
+async function keep(){await loadBal();}
 setInterval(()=>{if(!document.hidden)keep()},240000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)keep()});
 function renew(){renewing=1;setTimeout(()=>renewing=0,60000);sessionStorage.removeItem('aqx_wallet_session_token');const v=sheet(`<div class="res"><div class="nof" style="border-color:#5B4BFF;box-shadow:0 0 40px rgba(91,75,255,.4);background:linear-gradient(135deg,#e7e4ff,#fff)">🔐</div><h1>تجديد جلسة المحفظة</h1><p>لحمايتك انتهت صلاحية جلسة المحفظة. أدخل كلمة المرور لتتابع دون فقدان أي شيء.</p><div class="fm"><input id="rp" type="password" autocomplete="current-password" placeholder="كلمة مرور المحفظة"></div><div class="err" id="re"></div><button class="btn" id="rn">تجديد الجلسة</button></div>`,'#5B4BFF');
  v.querySelector('#rn').onclick=async()=>{const p=v.querySelector('#rp').value;if(!p)return v.querySelector('#re').textContent='أدخل كلمة المرور';const a=await gw('verify_password',{password:p}),t=pick(a.d,'session_token');if(a.ok&&typeof t==='string'&&t.length>=40){sessionStorage.setItem('aqx_wallet_session_token',t);v.remove();renewing=0;chime();loadBal()}else v.querySelector('#re').textContent='كلمة المرور غير صحيحة'}}
