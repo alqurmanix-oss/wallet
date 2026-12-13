@@ -329,8 +329,8 @@ async function loadActualBalance(){
   if(!response.ok||result.ok!==true||!Number.isFinite(amount)||amount<0||!Number.isFinite(restricted)||restricted<0)return false;
   const walletId=String(result?.data?.wallet_id||'');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(walletId))return false;
-  sessionStorage.setItem('aqx_wallet_id',walletId);
-  sessionStorage.setItem('aqx_wallet_snapshot',JSON.stringify({wallet_id:walletId,available_balance:amount,restricted_balance:restricted,total_balance:Number(result?.data?.total_balance??amount+restricted),currency:result?.data?.currency||'USD',saved_at:Date.now()}));
+  localStorage.setItem('aqx_wallet_id',walletId);
+  localStorage.setItem('aqx_wallet_snapshot',JSON.stringify({wallet_id:walletId,available_balance:amount,restricted_balance:restricted,total_balance:Number(result?.data?.total_balance??amount+restricted),currency:result?.data?.currency||'USD',saved_at:Date.now()}));
   bal=amount;restrictedBal=restricted;liveBalanceReady=true;renderBal();try{const channel=new BroadcastChannel('aqx-wallet-balance');channel.postMessage({type:'snapshot-updated'});channel.close()}catch(_){}return true;
  }catch{return false}
 }
