@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#5B4BFF"><title>إعداد عنوان السحب | AQX Wallet</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6ff;--ink:#16204a;--mut:#6b7599;--v:#5b4bff;--a:#00a98d;--line:#e2e6fa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(700px 360px at 90% -10%,#d9d4ff,transparent),radial-gradient(600px 350px at 0 10%,#c8fff1,transparent),var(--bg);font-family:Cairo,Tahoma,sans-serif;color:var(--ink);min-height:100vh}
+.wrap{width:min(720px,calc(100% - 28px));margin:28px auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:900}.brand small{display:block;color:var(--mut);font-size:11px}.back{color:var(--v);text-decoration:none;background:#fff;border:1px solid var(--line);padding:9px 14px;border-radius:12px;font-size:13px;font-weight:800}
+.card{background:#ffffffdf;border:1px solid var(--line);border-radius:24px;padding:clamp(18px,4vw,30px);margin-top:18px;box-shadow:0 18px 45px -32px #283078}
+.eyebrow{color:var(--v);font-size:11px;font-weight:900;letter-spacing:1px}.card h1{font-size:clamp(23px,5vw,32px);margin:8px 0}.muted{color:var(--mut);font-size:14px;line-height:1.9}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.chip{background:#f0efff;color:#4d40d9;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800}
+label.field{display:block;font-weight:800;margin:20px 0 8px}.address{width:100%;padding:15px;border:1.5px solid var(--line);border-radius:14px;background:#fff;font:700 15px monospace;direction:ltr;text-align:left;outline:0}.address:focus{border-color:var(--v);box-shadow:0 0 0 4px #5b4bff18}
+.hint{font-size:12px;color:var(--mut);margin-top:7px;line-height:1.8}.same{display:flex;align-items:flex-start;gap:10px;padding:14px;background:#f7f7ff;border:1px solid var(--line);border-radius:14px;margin:18px 0;font-weight:700;font-size:13px;line-height:1.8}.same input{width:18px;height:18px;accent-color:var(--v);margin-top:3px}
+.btn{width:100%;border:0;border-radius:15px;padding:14px;background:linear-gradient(120deg,var(--v),#8a5cff 55%,var(--a));color:#fff;font:900 15px Cairo;cursor:pointer}.btn:disabled{opacity:.55;cursor:wait}
+.msg{min-height:26px;margin-top:12px;font-size:13px;font-weight:800}.msg.ok{color:#07835e}.msg.err{color:#c12b49}.note{background:#fff8e7;border:1px solid #f2dfad;border-radius:14px;padding:13px;color:#80621c;font-size:12px;line-height:1.9;margin-top:16px}
+.footer{text-align:center;color:#8992ae;font-size:11px;margin:22px 0}
+@media(max-width:520px){.wrap{margin:16px auto}}
+</style>
+<script>(()=>{try{if(!sessionStorage.getItem("aqx_identity_access_token")||!sessionStorage.getItem("aqx_session_token"))location.replace("wallet.html")}catch(e){location.replace("wallet.html")}})();</script>
+</head><body><main class="wrap">
+<header class="top"><div class="brand">AQX WALLET<small>إعدادات باينس · دفتر العناوين</small></div><a class="back" href="wallet.html">العودة للمحفظة</a></header>
+<section class="card"><div class="eyebrow">BINANCE · ADDRESS SETTINGS</div><h1>إعداد عنوان السحب</h1><p class="muted">سجّل عنوان محفظتك الذي تريد استلام USDT عليه عند طلب السحب من AQX عبر Binance.</p>
+<div class="chips"><span class="chip">USDT</span><span class="chip">TRC20 فقط</span></div>
+<label class="field" for="address">عنوان المحفظة التي ستستقبل السحب</label>
+<input class="address" id="address" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="34" placeholder="T..." dir="ltr">
+<div class="hint">أدخل عنوان TRON يبدأ بحرف T ويتكون من 34 رمزاً. سيتم فحص الصيغة قبل الحفظ.</div>
+<label class="same"><input id="same" type="checkbox"><span>استخدام نفس عنوان الإيداع المسجل في حسابك الموحد، ونسخه تلقائياً إلى هذا الحقل.</span></label>
+<button class="btn" id="save">تأكيد وحفظ العنوان</button><div class="msg" id="msg" role="status" aria-live="polite"></div>
+<div class="note">حفظ العنوان لا ينفذ إيداعاً أو سحباً. العنوان سيظل «بانتظار التحقق» إلى أن تجتاز عملية التحقق المعتمدة. لا ترسل أموالاً قبل ظهور تعليمات الإيداع الرسمية داخل المحفظة.</div>
+</section><footer class="footer">© AQX · جميع الحقوق محفوظة</footer></main>
+<script>
+(()=> {
+ const API="https://frytsaefwfegikzwqvkh.supabase.co/functions/v1/aqx-binance-address-book", KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZyeXRzYWVmd2ZlZ2lrendxdmtoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDg2MjUsImV4cCI6MjExMTg4NDYyNX0.zfjC0wFZCH9AalC4rKUiZVLqhSq0T4bptcNEgjSHxLA", KIND="withdrawal";
+ const CURRENT="withdrawal_destination_address", OTHER="deposit_source_address", OTHER_KIND="deposit";
+ const $=id=>document.getElementById(id), address=$("address"), same=$("same"), save=$("save"), msg=$("msg");
+ let record=null;
+ function message(text,type=""){msg.textContent=text;msg.className="msg "+type;}
+ function token(){return sessionStorage.getItem("aqx_identity_access_token")||"";}
+ async function request(method,body){
+   const jwt=token(); if(!jwt)throw new Error("انتهت جلسة الحساب الموحد. افتح المحفظة من لوحة التحكم.");
+   const res=await fetch(API,{method,headers:{"apikey":KEY,"Authorization":"Bearer "+jwt,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store",credentials:"omit"});
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok||data.ok!==true)throw new Error(data.error==="INVALID_IDENTITY_SESSION"?"جلسة الحساب الموحد غير صالحة. سجّل الدخول مجدداً.":data.error==="INVALID_TRON_ADDRESS"?"عنوان TRC20 غير صحيح.": "تعذر تحميل أو حفظ العنوان. حاول مرة أخرى.");
+   return data.data;
+ }
+ function valid(v){return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v);}
+ async function load(){
+  try{record=await request("GET");address.value=record?.[CURRENT]||"";}
+  catch(e){message(e.message,"err");}
+ }
+ same.addEventListener("change",()=>{
+  if(!same.checked)return;
+  const value=record?.[OTHER]||"";
+  if(!value){same.checked=false;message("لا يوجد عنوان آخر محفوظ لنسخه حتى الآن.","err");return;}
+  address.value=value;message("تم نسخ العنوان المحفوظ. اضغط تأكيد لحفظه هنا.","ok");
+ });
+ address.addEventListener("input",()=>{if(same.checked)same.checked=false;message("");});
+ save.addEventListener("click",async()=>{
+  const value=address.value.trim();
+  if(!valid(value)){message("أدخل عنوان TRC20 صحيحاً (34 رمزاً ويبدأ بحرف T).","err");return;}
+  save.disabled=true;save.textContent="جارٍ الحفظ...";
+  try{record=await request("POST",{kind:KIND,address:value});address.value=record?.[CURRENT]||value;message("تم حفظ العنوان بنجاح. حالة التحقق: بانتظار التحقق.","ok");}
+  catch(e){message(e.message,"err");}
+  finally{save.disabled=false;save.textContent="تأكيد وحفظ العنوان";}
+ });
+ load();
+})();
+</script></body></html>
