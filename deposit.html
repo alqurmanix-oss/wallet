@@ -167,7 +167,7 @@ addEventListener('online',()=>{if(offlineLocked)goIdentityLogin('connection-rest
 const net=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
 let networkFingerprint=net?[net.type||'',net.effectiveType||''].join('|'):'';
 if(net&&typeof net.addEventListener==='function')net.addEventListener('change',()=>{const next=[net.type||'',net.effectiveType||''].join('|');if(networkFingerprint&&next!==networkFingerprint)goIdentityLogin('network-changed');networkFingerprint=next});
-const identityExpiryCheck=setInterval(()=>{const jwt=readIdentity();const serviceSession=sessionStorage.getItem('aqx_session_token')||'';if(jwt&&!validJwt(jwt))goIdentityLogin('identity-token-expired');else if(!jwt&&!/^[A-Za-z0-9_-]{40,64}$/.test(serviceSession))goIdentityLogin('identity-session-missing')},30000);
+const identityExpiryCheck=setInterval(()=>{const jwt=readIdentity();if(jwt&&!validJwt(jwt))goIdentityLogin('identity-token-expired')},30000);
 
 /* ===== المحرك: فودافون كاش مربوط فعليًا · باقي الوسائل تجريبية ===== */
 const WALLET_PUBLISHABLE_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
