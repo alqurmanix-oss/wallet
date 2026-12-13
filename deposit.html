@@ -96,6 +96,7 @@ button{font-family:inherit;cursor:pointer;border:0}input,select{font-family:inhe
 </main>
 <button class="up" id="up" aria-label="للأعلى"><span>⌃</span><span style="margin-top:-8px">⌃</span></button>
 <script>
+;(async()=>{
 (async()=>{'use strict';
 /* ===== إعدادات تربطها لاحقًا ===== */
 const CFG={DEV:false,EJECT:'https://id.alqurmanix.com/login.html',WALLET:'wallet.html',
@@ -110,7 +111,7 @@ const beep=(f=660,t=.12,ty='sine',v=.12)=>{try{const c=ac(),o=c.createOscillator
 const chime=()=>[784,988,1175,1568].forEach((f,i)=>setTimeout(()=>beep(f,.4,'triangle',.14),i*110));
 function say(t){if(mute||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';const v=speechSynthesis.getVoices().filter(x=>/^ar/i.test(x.lang)),f=v.find(x=>/hoda|salma|laila|zira|noura|amira|sara|hala|mariam|female/i.test(x.name))||v.find(x=>!/maged|naayf|tarik|hamed|male/i.test(x.name))||v[0];if(f)u.voice=f;u.pitch=1.3;u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
 /* ===== حارس الدخول والحماية ===== */
-function alarm(delay=450,target=CFG.EJECT){document.documentElement.className='';document.body.style.visibility='visible';document.body.innerHTML='<div class="alarm"><div style="font-size:80px">🚨</div><h1 style="font-size:clamp(28px,7vw,60px)">وصول غير مصرّح به</h1><p style="font-size:20px;margin-top:10px;line-height:2">تم رصد محاولة دخول أو عبث بالصفحة. سُجّلت المحاولة وسيتم إخراجك فورًا.</p></div>';
+function alarm(delay=3600,target=CFG.EJECT){document.documentElement.className='';document.body.style.visibility='visible';document.body.innerHTML='<div class="alarm"><div style="font-size:80px">🚨</div><h1 style="font-size:clamp(28px,7vw,60px)">وصول غير مصرّح به</h1><p style="font-size:20px;margin-top:10px;line-height:2">تم رصد محاولة دخول أو عبث بالصفحة. سُجّلت المحاولة وسيتم إخراجك فورًا.</p></div>';
  try{const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sawtooth';g.gain.value=.35;o.connect(g);g.connect(c.destination);o.start();let k=0;setInterval(()=>o.frequency.value=k++%2?600:1100,350)}catch(e){}setTimeout(()=>location.replace(target),delay)}
 let ok=window.top===window.self;
 if(!ok){alarm();return;}
@@ -120,7 +121,7 @@ document.documentElement.classList.remove('pre');
 ['contextmenu','dragstart','copy','cut'].forEach(e=>addEventListener(e,x=>{if(e==='copy'&&x.target.closest&&x.target.closest('input'))return;x.preventDefault()}));
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.key==='F12'||(e.ctrlKey&&['u','s','p'].includes(k))||(e.ctrlKey&&e.shiftKey&&['i','j','c'].includes(k)))e.preventDefault()});
 if(!CFG.DEV)setInterval(()=>{if(outerWidth-innerWidth>200||outerHeight-innerHeight>200)alarm()},1500);
-let idle,iw;const rs=e=>{if(e&&e.type==='mousemove'&&document.getElementById('idw'))return;clearTimeout(idle);clearTimeout(iw);const w=document.getElementById('idw');if(w)w.remove();iw=setTimeout(idleWarn,780000);idle=setTimeout(()=>{sessionStorage.removeItem('aqx_in');sessionStorage.removeItem('aqx_wallet_session_token');alarm(450,CFG.EJECT)},900000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
+let idle,iw;const rs=e=>{if(e&&e.type==='mousemove'&&document.getElementById('idw'))return;clearTimeout(idle);clearTimeout(iw);const w=document.getElementById('idw');if(w)w.remove();iw=setTimeout(idleWarn,780000);idle=setTimeout(()=>{sessionStorage.removeItem('aqx_in');sessionStorage.removeItem('aqx_wallet_session_token');location.replace(CFG.WALLET)},900000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,rs,{passive:true}));rs();
 addEventListener('offline',()=>{});
 /* ===== المحرك: فودافون كاش مربوط فعليًا · باقي الوسائل تجريبية ===== */
 const WALLET_PUBLISHABLE_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
@@ -158,7 +159,7 @@ $('#balcard').onclick=e=>{if(e.target.id==='rfb'){bl=1;rb();loadBal();beep(800,.
 
 const accessCheck=await gw('deposit_access_check');
 if(!accessCheck.ok||accessCheck.d?.data?.authenticated!==true){
- alarm(450,CFG.EJECT);
+ alarm(450,'https://id.alqurmanix.com/login.html');
  return;
 }
 rb();ENGINE.rate().then(r=>{FX=r;rb()});loadBal();
