@@ -295,6 +295,12 @@ async function gatewayRequest(action,extra={}){
   return {ok:response.ok&&result.ok===true,result};
  }catch(_){return {ok:false,result:{error:'NETWORK_OR_GATEWAY_UNAVAILABLE'}}}
 }
+addEventListener('pageshow',async event=>{
+ if(event.persisted&&sessionStorage.aqx_in==='1'){
+  const check=await gatewayRequest('wallet_session_touch');
+  if(!check.ok)eject('تم رفض استئناف الصفحة من ذاكرة المتصفح؛ سجّل الدخول مجددًا.');
+ }
+});
 async function loadActualBalance(){
  const call=await gatewayRequest('snapshot');
  const result=call.result||{};
