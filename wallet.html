@@ -207,9 +207,10 @@ const show=id=>{['gate','create','login','app'].forEach(x=>{const el=$('#'+x);if
 /* ===== بوابة الحساب الموحد ===== */
 show('gate');
 $('#create')?.remove();$('#login')?.remove();
-$('#gT').textContent='التحقق من حساب AQX الموحد';
-$('#gP').textContent='لا تُفتح المحفظة إلا بعد اعتماد جلسة الحساب الموحد من محرك AQX.';
-$('#gL').textContent='جارٍ التحقق من صلاحية الدخول المركزي...';
+const firstWelcome=!L.aqx_h;
+$('#gT').textContent=firstWelcome?'أهلاً بك يا '+name+' 👋':'مرحبًا بعودتك يا '+name+' 👑';
+$('#gP').textContent=firstWelcome?'يسعدنا انضمامك إلى AQX. محفظتك الرقمية جاهزة لتجربة مالية آمنة.':'سعداء برؤيتك من جديد. محفظتك بانتظارك.';
+$('#gL').textContent='';
 $('#gB').style.animation='pgr 3.2s linear forwards';
 /* ===== نوافذ ===== */
 function modal(h,lock){const m=document.createElement('div');m.className='mv';m.innerHTML=`<div class="mb">${h}${lock?'':'<div style="margin-top:14px">'+ad(300,250)+'</div>'}</div>`;$('#mroot').appendChild(m);if(!lock)m.onclick=e=>e.target===m&&m.remove();
@@ -290,7 +291,7 @@ async function gatewayRequest(action,extra={}){
  const hasJwt=c.jwt.split('.').length===3&&/^[A-Za-z0-9_-]{40,64}$/.test(c.identitySession);
  const hasService=/^[A-Za-z0-9_-]{40,64}$/.test(c.serviceSession);
  if(!hasJwt&&!hasService)return {ok:false,result:{error:'AQX_CENTRAL_SESSION_REQUIRED'}};
- const headers={'Content-Type':'application/json','apikey':'sb_publishable_8oPh-5oMzpRl3EL-m-hqrHQ_BhBvN2mM'};
+ const headers={'Content-Type':'application/json','apikey':'sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM'};
  if(hasJwt){headers['Authorization']='Bearer '+c.jwt;headers['x-aqx-session']=c.identitySession;}
  if(hasService)headers['x-aqx-service-session']=c.serviceSession;
  if(c.walletSession)headers['x-aqx-wallet-session']=c.walletSession;
