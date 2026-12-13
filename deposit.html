@@ -128,9 +128,11 @@ if(enteredFromWallet&&typeof BroadcastChannel==='function'&&(!validJwt(handoff.a
   const timer=setTimeout(()=>finish(null),1800);
   channel.onmessage=e=>{const x=e.data;if(!x||x.type!=='AQX_DEPOSIT_SESSION_RESPONSE'||x.nonce!==nonce)return;
    if(typeof x.access_token!=='string'||x.access_token.split('.').length!==3)return;
-   if(x.aqx_session_token!=null&&(typeof x.aqx_session_token!=='string'||!(/^[A-Za-z0-9_-]{40,64}$/.test(x.aqx_session_token))))return;
-   if(x.wallet_session_token!=null&&(typeof x.wallet_session_token!=='string'||x.wallet_session_token.length<40||x.wallet_session_token.length>64))return;
-   finish({access_token:x.access_token,aqx_session_token:x.aqx_session_token||'',wallet_session_token:x.wallet_session_token||''});
+   if(typeof x.aqx_session_token!=='string'&&x.aqx_session_token!=null)return;
+   if(typeof x.wallet_session_token!=='string'&&x.wallet_session_token!=null)return;
+   const serviceToken=/^[A-Za-z0-9_-]{40,64}$/.test(x.aqx_session_token||'')?x.aqx_session_token:'';
+   const walletToken=/^[A-Za-z0-9_-]{40,64}$/.test(x.wallet_session_token||'')?x.wallet_session_token:'';
+   finish({access_token:x.access_token,aqx_session_token:serviceToken,wallet_session_token:walletToken});
   };
   channel.postMessage({type:'AQX_DEPOSIT_SESSION_REQUEST',nonce});
  })}catch(_){}
@@ -166,7 +168,7 @@ addEventListener('online',()=>{if(offlineLocked)goIdentityLogin('connection-rest
 const net=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
 let networkFingerprint=net?[net.type||'',net.effectiveType||''].join('|'):'';
 if(net&&typeof net.addEventListener==='function')net.addEventListener('change',()=>{const next=[net.type||'',net.effectiveType||''].join('|');if(networkFingerprint&&next!==networkFingerprint)goIdentityLogin('network-changed');networkFingerprint=next});
-const identityExpiryCheck=setInterval(()=>{if(!validJwt(readIdentity()))goIdentityLogin('identity-token-expired')},30000);
+const identityExpiryCheck=setInterval(()=>{const jwt=readIdentity();const serviceSession=sessionStorage.getItem('aqx_session_token')||'';if(jwt&&!validJwt(jwt))goIdentityLogin('identity-token-expired');else if(!jwt&&!/^[A-Za-z0-9_-]{40,64}$/.test(serviceSession))goIdentityLogin('identity-session-missing')},30000);
 
 /* ===== المحرك: فودافون كاش مربوط فعليًا · باقي الوسائل تجريبية ===== */
 const WALLET_PUBLISHABLE_KEY='sb_publishable_8oPh-5oMzpRl3EL-mHqrHQ_BhBvN2mM';
