@@ -145,8 +145,6 @@ if(enteredFromWallet){
 }
 let ok=enteredFromWallet
  &&sessionStorage.getItem('aqx_wallet_deposit_authorized')!=='blocked'
- &&sessionStorage.getItem('aqx_in')==='1'
- &&!!L.getItem('aqx_h')
  &&(validJwt(readIdentity())||/^[A-Za-z0-9_-]{40,64}$/.test(sessionStorage.getItem('aqx_session_token')||''));
 if(window.top!==window.self)ok=false;
 if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
