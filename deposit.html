@@ -117,13 +117,35 @@ const readIdentity=()=>sessionStorage.getItem('aqx_identity_access_token')||sess
 const validJwt=token=>{try{if(typeof token!=='string'||token.split('.').length!==3)return false;const p=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return !!p.exp&&p.exp*1000>Date.now()+30000}catch(_){return false}};
 const entryStamp=Number(sessionStorage.getItem('aqx_wallet_deposit_entry')||0);
 const enteredFromWallet=entryStamp>0&&Date.now()-entryStamp<30000;
-if(enteredFromWallet)sessionStorage.setItem('aqx_wallet_deposit_authorized','1');
 sessionStorage.removeItem('aqx_wallet_deposit_entry');
-let ok=sessionStorage.getItem('aqx_wallet_deposit_authorized')==='1'
+let handoff={access_token:readIdentity(),aqx_session_token:sessionStorage.getItem('aqx_session_token')||''};
+if(enteredFromWallet&&typeof BroadcastChannel==='function'&&(!validJwt(handoff.access_token)&&!/^[A-Za-z0-9_-]{40,64}$/.test(handoff.aqx_session_token))){
+ try{handoff=await new Promise(resolve=>{
+  const nonce='dep-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  const channel=new BroadcastChannel('aqx-wallet-deposit-session-v1');
+  let done=false;
+  const finish=value=>{if(done)return;done=true;clearTimeout(timer);channel.close();resolve(value||{access_token:'',aqx_session_token:''})};
+  const timer=setTimeout(()=>finish(null),1800);
+  channel.onmessage=e=>{const x=e.data;if(!x||x.type!=='AQX_DEPOSIT_SESSION_RESPONSE'||x.nonce!==nonce)return;
+   if(typeof x.access_token!=='string'||x.access_token.split('.').length!==3)return;
+   if(x.aqx_session_token!=null&&(typeof x.aqx_session_token!=='string'||!(/^[A-Za-z0-9_-]{40,64}$/.test(x.aqx_session_token))))return;
+   if(x.wallet_session_token!=null&&(typeof x.wallet_session_token!=='string'||x.wallet_session_token.length<40||x.wallet_session_token.length>64))return;
+   finish({access_token:x.access_token,aqx_session_token:x.aqx_session_token||'',wallet_session_token:x.wallet_session_token||''});
+  };
+  channel.postMessage({type:'AQX_DEPOSIT_SESSION_REQUEST',nonce});
+ })}catch(_){}
+}
+if(enteredFromWallet){
+ if(validJwt(handoff.access_token))sessionStorage.setItem('aqx_identity_access_token',handoff.access_token);
+ if(/^[A-Za-z0-9_-]{40,64}$/.test(handoff.aqx_session_token||''))sessionStorage.setItem('aqx_session_token',handoff.aqx_session_token);
+ if(handoff.wallet_session_token)sessionStorage.setItem('aqx_wallet_session_token',handoff.wallet_session_token);
+ if(validJwt(readIdentity())||/^[A-Za-z0-9_-]{40,64}$/.test(sessionStorage.getItem('aqx_session_token')||''))sessionStorage.setItem('aqx_in','1');
+}
+let ok=enteredFromWallet
+ &&sessionStorage.getItem('aqx_wallet_deposit_authorized')!=='blocked'
  &&sessionStorage.getItem('aqx_in')==='1'
  &&!!L.getItem('aqx_h')
- &&validJwt(readIdentity())
- &&/^[A-Za-z0-9_-]{20,256}$/.test(sessionStorage.getItem('aqx_session_token')||'');
+ &&(validJwt(readIdentity())||/^[A-Za-z0-9_-]{40,64}$/.test(sessionStorage.getItem('aqx_session_token')||''));
 if(window.top!==window.self)ok=false;
 if(/bot|crawl|spider|slurp|bing|google|yandex|baidu|duckduck|headless|lighthouse/i.test(navigator.userAgent)){document.documentElement.innerHTML='';return}
 if(!ok){sessionStorage.removeItem('aqx_wallet_deposit_authorized');location.replace(IDENTITY_LOGIN);return}
