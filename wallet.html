@@ -425,14 +425,6 @@ up.onclick=()=>{up.classList.add('fl');for(let i=0;i<26;i++)setTimeout(()=>beep(
 function toastAd(){toast('📢 <b>إعلان</b><br>أعلن لدينا: مساحة إشعارات مدفوعة تصل لكل مستخدمي AQX.');beep(1200,.1)}
 function popAd(){const d=8,m=modal(`<small style="color:var(--mut)">إعلان · يُغلق تلقائيًا عند اكتمال الشريط</small><div style="margin-top:10px">${ad(300,250)}</div><div class="adpb" style="--d:${d}s"><i></i></div>`,1);setTimeout(()=>m.remove(),d*1000)}
 function fullAd(){const d=6,f=document.createElement('div');f.className='mv';f.style.cssText='z-index:300;background:linear-gradient(135deg,#e8eaff,#fff4d6)';f.innerHTML=`<div style="width:100%;max-width:560px;text-align:center"><small style="color:var(--mut)">إعلان بملء الشاشة</small>${ad(560,420).replace('height:420px','height:60vh')}<div class="adpb" style="--d:${d}s"><i></i></div><button class="btn hide" id="fx" style="margin-top:14px">متابعة إلى المحفظة</button></div>`;document.body.appendChild(f);setTimeout(()=>{const x=f.querySelector('#fx');x.classList.remove('hide');x.onclick=()=>f.remove()},d*1000)}
-/* العودة من الإعدادات: استعادة الواجهة فورًا ثم إعادة التحقق من الجلسة في الخلفية. */
-window.addEventListener('pageshow',event=>{
- if(!event.persisted||sessionStorage.aqx_in!=='1')return;
- loadActualBalance().then(valid=>{
-  identitySessionReady=valid;
-  if(!valid)eject('انتهت جلسة المحفظة. أعد فتحها من لوحة الحساب الموحد.');
- });
-});
 /* ===== استئناف الجلسة: السماح بثلاث عمليات تحديث فقط ===== */
 if(sessionStorage.aqx_in==='1'&&L.aqx_h){
   const nav=performance.getEntriesByType('navigation')[0];
